@@ -1,91 +1,560 @@
 # InkDeck
 
-Turn an **800 × 480 TRMNL OG** into a self-hosted e-paper display. Build screens with HTML, CSS and JavaScript, preview the converted pixels in your browser and schedule what appears on the device. A PC renders each frame. The ESP32-C3 wakes over Wi-Fi, downloads the image and returns to deep sleep.
+**A 100% self-hosted, cloud-free e-paper webapp platform, PC sync server, content-adaptive C++17 image engine, and custom ESP32-C3 firmware for the TRMNL OG (7.5" 800 × 480).**
 
-You can try the Studio and all 14 plugins before flashing any hardware. InkDeck is an independent project. It runs without a TRMNL cloud account.
+Build any screen with HTML, CSS, JavaScript, SVG, Three.js, WebGL shaders, or native C++17 generators. Your PC renders each plugin in headless Chromium, automatically selects the optimal 1-bit or 2-bit perceptual e-paper pipeline in native C++17, packs a lossless CRC32-verified `.inkd` framebuffer, and serves it over Wi-Fi. The TRMNL OG wakes on schedule (or on button press), fetches only changed frames, streams pixels directly to the UC8179 display controller, shuts down the high-voltage charge pump, and returns to deep sleep.
 
-![Voxel Forest Weather showing a Copenhagen forecast as a four-tone winter landscape](docs/voxel-forest-weather.png)
+Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 14 bundled plugins on Windows **without flashing any hardware first**.
+
+![Voxel Forest Weather rendered as a four-tone e-paper woodland landscape](docs/voxel-forest-weather.png)
 
 | Fox Manga Chronicles | Op-Stripe Vector Gallery | Christmas Hearth |
-| --- | --- | --- |
-| [![Fox comic](docs/fox-manga-chronicles.png)](docs/fox-manga-chronicles.png) | [![Geometric stripes](docs/op-stripe-gallery.png)](docs/op-stripe-gallery.png) | [![Fireplace and stockings](docs/christmas-hearth-shaders.png)](docs/christmas-hearth-shaders.png) |
+| :---: | :---: | :---: |
+| [![Fox Manga Chronicles](docs/fox-manga-chronicles.png)](docs/fox-manga-chronicles.png) | [![Op-Stripe Vector Gallery](docs/op-stripe-gallery.png)](docs/op-stripe-gallery.png) | [![Christmas Hearth](docs/christmas-hearth-shaders.png)](docs/christmas-hearth-shaders.png) |
 
-These are renderer previews. Open any image to inspect the output at its original resolution.
+> *All gallery images are direct 1:1 renderer previews. Click any image to view it at native 800 × 480 resolution.*
 
-## Run the Studio on Windows
+---
 
-The full build uses **Node.js 24**, **Google Chrome or Microsoft Edge** and **Visual Studio 2022 Build Tools** with the Desktop development with C++ workload. The batch files expect the default Build Tools installation path. Use PowerShell from the repository root.
+## Table of Contents
+
+- [Architecture Overview](#architecture-overview)
+- [Core Features](#core-features)
+  - [InkDeck Studio (Web Control Panel)](#inkdeck-studio-web-control-panel)
+  - [1-Minute Quick Peek Mode](#1-minute-quick-peek-mode)
+  - [Multi-Playlist System & Conflict-Free Booking Engine](#multi-playlist-system--conflict-free-booking-engine)
+  - [Power Profiles & 7-Day Battery Estimator](#power-profiles--7-day-battery-estimator)
+  - [Native C++17 Content-Adaptive E-Paper Vision Engine](#native-c17-content-adaptive-e-paper-vision-engine)
+  - [Custom TRMNL OG Firmware (v1.1.0)](#custom-trmnl-og-firmware-v110)
+  - [Phone QR Companion Apps](#phone-qr-companion-apps)
+- [All 14 Bundled Plugins](#all-14-bundled-plugins)
+- [Quick Start (Windows)](#quick-start-windows)
+  - [1. Install & Build Native Engines](#1-install--build-native-engines)
+  - [2. Run Locally (Loopback)](#2-run-locally-loopback)
+  - [3. Enable LAN Mode for Your Display & Phone](#3-enable-lan-mode-for-your-display--phone)
+  - [4. Build & Flash the TRMNL OG Firmware](#4-build--flash-the-trmnl-og-firmware)
+  - [5. First-Time Device Provisioning (3 Methods)](#5-first-time-device-provisioning-3-methods)
+  - [6. Optional: Start Automatically at Windows Sign-In](#6-optional-start-automatically-at-windows-sign-in)
+- [Optional Plugin Setup (Photos & World Cities)](#optional-plugin-setup-photos--world-cities)
+- [Environment Configuration Reference](#environment-configuration-reference)
+- [Binary Frame Protocol (`.inkd` v1)](#binary-frame-protocol-inkd-v1)
+- [CLI Reference (`server/cli.js`)](#cli-reference-serverclijs)
+- [HTTP REST API Reference](#http-rest-api-reference)
+- [Wireless Firmware Updates (OTA)](#wireless-firmware-updates-ota)
+- [Repository Structure](#repository-structure)
+- [Security & Network Model](#security--network-model)
+- [Verification, Diagnostics & Troubleshooting](#verification-diagnostics--troubleshooting)
+- [Developing Plugins & AI Agent Integration](#developing-plugins--ai-agent-integration)
+- [Backup, Update & Restore](#backup-update--restore)
+- [Additional Documentation](#additional-documentation)
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    subgraph PC["Windows PC (InkDeck Server v1.0.0)"]
+        P["Plugins (HTML/CSS/JS + data.js + C++17)"] --> C["Persistent Headless Chromium\n800 × 480 @ 1x"]
+        C --> E["C++17 adaptive_epaper.exe\n(6 perceptual profiles)\n+ JS fallback"]
+        E --> F[".inkd v1 Frame\nCRC32 + SHA-256"]
+        S["InkDeck Studio\nhttp://127.0.0.1:8787"] --- API["Express REST API\nScheduler + Power Model"]
+        M["Phone Companion Pages\n/done · /intake · /cards"] --- API
+        API --- F
+    end
+
+    subgraph HW["TRMNL OG (ESP32-C3 + Firmware v1.1.0)"]
+        W["Wi-Fi Wake\n(Timer or GPIO 2 Button)"] --> D["HTTP Sync\n/api/device/next"]
+        D --> V["Verify Header + CRC32\nSkip if SHA-256 unchanged"]
+        V --> R["Radio OFF → Stream 2 Bitplanes\n(100-byte stack row buffer)"]
+        R --> EPD["7.5&quot; UC8179 E-Paper\n1-bit / 2-bit 4-Gray"]
+        EPD --> SLP["EPD Deep Sleep (HV OFF)\n→ ESP32-C3 Deep Sleep"]
+    end
+
+    F <-->|"LAN Wi-Fi (HTTP)"| D
+```
+
+**Version numbers to keep straight:**
+- **PC Sync Server & Studio:** `1.0.0` (`server/package.json`)
+- **TRMNL OG Firmware:** `1.1.0` (`firmware/platformio.ini`, `INKDECK_VERSION`)
+
+---
+
+## Core Features
+
+### InkDeck Studio (Web Control Panel)
+
+Served at `http://127.0.0.1:8787` (or your PC's LAN IP when `INKDECK_HOST=0.0.0.0`), Studio gives you full local control with live 1:1 previews.
+
+![InkDeck Studio interface](docs/studio.png)
+
+- **Live 1:1 e-paper preview** simulating real UC8179 reflectance tones, plus a **Raw browser image** toggle to compare the original Chromium capture against the converted e-paper pixels.
+- **Render telemetry bar** showing resolution (`800×480`), selected depth (`1-bit` / `2-bit`), native algorithm name, ink coverage percentage (level `0` pixels), and render duration in milliseconds.
+- **Instant plugin controls**: `← Previous`, `Next →`, `Render again`, `Clean display` (queues a full black→white anti-burn-in flush on next sync), `Show now`, and `1 min` quick peek.
+- **Dynamic plugin configuration**: schema-driven forms declared in each plugin's `plugin.json` (`configSchema`), including a built-in city geocoder (`GET /api/geocode`) for weather plugins.
+- **Device telemetry panel**: firmware version, battery voltage/percentage, Wi-Fi RSSI, IP address, boot count, total refreshes, fast-refresh streak, last render time, last sync action, and next scheduled wake.
+- **Built-in USB-C setup tool**: scan serial ports and push Wi-Fi credentials + server URL directly from Studio without external serial tools.
+- **Hot-reload**: `chokidar` watches `plugins/` and automatically re-renders plugins when files change on disk.
+
+---
+
+### 1-Minute Quick Peek Mode
+
+Need to inspect a plugin on the physical screen without disturbing your running playlist or schedule?
+
+- Click **`1 min`** on any plugin card (or call `POST /api/plugins/:id/peek`).
+- Studio preserves the currently active playlist, plugin, and playlist index before queuing the peek.
+- When the TRMNL OG wakes (or on a short rear-button tap), it displays the requested plugin with a non-invasive floating countdown pill (**`00:00 → 00:20 → 00:40 → auto-restore at 01:00`**).
+- Defaults are `durationSeconds: 60` (clamped `20–300`) and `stepSeconds: 20` (clamped `15–60`).
+- **Button-paged plugins** (e.g., `acrylic-weather-cards`) let you flip pages on a short button tap while peeking; canceling via `DELETE /api/peek` immediately restores the previous plugin and playlist state.
+
+---
+
+### Multi-Playlist System & Conflict-Free Booking Engine
+
+Organize plugins into named playlists (e.g., `Standard`, `Work`, `Art`, `Games`, `Seasonal`) and control exactly when each playlist runs.
+
+![Playlist schedule modal showing conflict detection](docs/schedule.png)
+
+- **Create, rename, edit, delete, and reorder** playlists and their items directly from the dropdown in Studio.
+- **Flexible booking types**: `daily`, `weekly`, `monthly`, `yearly`, exact date/time `period`, and `custom`.
+- **Active / Ignore filter toggles** (`custom` mode): selectively enable only the rules you care about — **Time (`HH:MM–HH:MM`)**, **Weekdays**, **Day of month**, **Annual date range**, and/or **Specific date range** — and ignore the rest.
+- **24-hour visual reservation bar**: pick any date to inspect reserved blocks at a glance.
+- **Automatic overlap prevention**: the backend conflict engine (`server/src/scheduler.js`) rejects overlapping bookings with the exact colliding booking name, date, and time window (`POST /api/schedules/check`, `POST /api/schedules`, `PUT /api/schedules/:id`).
+- **Edit and delete bookings** in place, with a direct link to edit each booked playlist's dedicated power profile.
+- **Fallback (default) playlist**: automatically runs whenever no booking matches the current timestamp.
+
+---
+
+### Power Profiles & 7-Day Battery Estimator
+
+InkDeck includes a physics-based rolling **7-day battery simulation** (`server/src/powerEstimator.js`) evaluated in **2,016 five-minute slots** (aligned 1:1 with the Studio UI).
+
+- **Global or per-playlist power profiles**: set a default sleep interval and active time window for all playlists, or override them individually for each playlist (for example, faster updates during work hours, deep sleep overnight).
+- **Sleep range**: clamped from **15 seconds** up to **7 days (`604,800` seconds)** — with an optional active window (`windowStart` → `windowEnd`) that puts the display to sleep until the next active window opens.
+- **Model constants** (TRMNL OG, ESP32-C3 + 2,000 mAh Li-ion + 7.5" UC8179):
+  - `BATTERY_CAPACITY_MAH`: **2,000 mAh**
+  - `SLEEP_BASE_MAH_PER_DAY`: **1.6 mAh/day** (~0.6 mAh deep sleep at ~25 µA + ~1.0 mAh/day Li-ion self-discharge)
+  - `WAKE_COST_MAH`: **0.132 mAh/wake** (~5 s Wi-Fi sync + e-paper refresh @ ~95 mA avg)
+  - `MAX_ESTIMATED_DAYS`: capped at **540 days**
+- **Breakdown reported**: wakes/day, mAh/day, %/day, full-charge runtime, remaining runtime from live battery %, projected empty date, savings vs. unoptimized baseline, and **per-playlist power share** across the weekly schedule.
+
+> *Battery life numbers are model estimates. Ambient temperature, Wi-Fi signal strength, retries, full vs. fast refresh frequency, and cell aging affect real-world runtime.*
+
+---
+
+### Native C++17 Content-Adaptive E-Paper Vision Engine
+
+The physical **UC8179 7.5" 800 × 480** panel has **two bitplanes**: native **1-bit (2 shades)** and **2-bit (4 physical shades)**. InkDeck never uses undocumented overdrive waveforms that risk panel damage or burn-in. Instead, **`server/native/adaptive_epaper.exe`** analyzes all 384,000 pixels of every rendered screenshot and selects one of **six perceptual profiles** automatically — typically in **6–30 ms**.
+
+| Browser Source | 1-bit Threshold (148) |
+| :---: | :---: |
+| [![Raw browser capture](docs/hearth-source.png)](docs/hearth-source.png) | [![Hard 1-bit threshold](docs/hearth-threshold.png)](docs/hearth-threshold.png) |
+| **4 Levels (No Diffusion)** | **Native Adaptive C++17 (4-Gray JJN)** |
+| [![Flat 4-level quantization](docs/hearth-quantize.png)](docs/hearth-quantize.png) | [![Adaptive perceptual JJN](docs/christmas-hearth-shaders.png)](docs/christmas-hearth-shaders.png) |
+
+#### Extracted Vision Features
+A deterministic feature tree (`server/native/adaptive_epaper.cpp`) computes:
+- `entropy` (256-bin Shannon entropy, 0–8 bits) and `uniqueTones` (bins with ≥ 0.1% / 384 pixels)
+- `bimodal` (`0–24` or `231–255`) and `midtones` (`36–219`)
+- `hardEdges` (Sobel/4 > 42) and `softGrads` (2.2 < Sobel/4 ≤ 26)
+- `flatPatches`, `busyMicro` (8 × 8 blocks with ≥ 10 neighbor jumps > 140 — catches halftone screentones), and `richTonePatches` (8 × 8 continuous-tone blocks inside mostly white/black UI cards)
+
+> *Note: This is a fast, deterministic computer-vision decision tree — not a neural network, OCR, or face detector. `confidence` is a bounded heuristic score derived from the winning branch.*
+
+#### The 6 Automatic Profiles
+
+| Priority | Profile | Output | Matching Rule | Pipeline |
+| :---: | :--- | :---: | :--- | :--- |
+| 1 | **`MANGA_INK`** | **1-bit** | `bimodal > 72%`, `midtones < 24%`, `busyMicro > 22%`, `richTonePatches < 8%` | Crisp threshold `142` (preserves pre-rendered comic halftone dots) |
+| 2 | **`TEXT_QR_UI`** | **1-bit** | `bimodal > 76%`, `midtones < 24%`, `richTonePatches < 6%` | Crisp threshold `148` (zero speckle on text & QR codes) |
+| 3 | **`HYBRID_UI_MEDIA`** | **2-bit** | `bimodal ≥ 62%`, `richTonePatches ≥ 6%` | UI-locked (`margin 14`), error retained `0.96`, R2 jitter `0.016`, JJN 12-tap |
+| 4 | **`PHOTO_PORTRAIT`** | **2-bit** | `midtones ≥ 62%`, `hardEdges < 17%`, `entropy ≥ 6.8`, `uniqueTones ≥ 180` | CLAHE `0.28`, unsharp `0.28`, contrast `1.04` / gamma `1.02`, lock `8`, R2 `0.018`, JJN 12-tap |
+| 5 | **`GENERATIVE_SHADER`** | **2-bit** | `uniqueTones ≥ 190`, `entropy ≥ 6.6`, `softGrads ≥ 34%` | CLAHE `0.10`, unsharp `0.14`, contrast `1.03`, unlocked, R2 `0.028`, JJN 12-tap |
+| 6 | **`GRAPHIC_VECTOR`** | **2-bit** | Fallback for remaining frames | Contrast `1.05`, lock `10`, error retained `0.94`, R2 `0.012`, JJN 12-tap |
+
+#### Perceptual & Hardware Calibration Highlights
+- **Nominal UC8179 reflectance palette**: `[18, 96, 174, 244]` mapped in balanced **perceptual gamma `1.85`** space.
+- **Deterministic R2 low-discrepancy jitter**: breaks flat contour plateaus around the two middle grays without adding harsh grain; quantization error uses the unjittered sample.
+- **Serpentine 12-tap Jarvis–Judice–Ninke (JJN) error diffusion**: mirrored on odd rows to avoid diagonal worms.
+- **10 × 6 CLAHE-style local contrast** (80 × 80 tiles, clipped at 50/bin, bilinearly interpolated) + **3-tap separable unsharp mask** (coring threshold > 2 gray units).
+- **TRMNL OG wire-order calibration**: the 2-bit packer maps logical shades `[Black, Dark Gray, Light Gray, White]` → wire codes **`[0, 2, 1, 3]`** to match `bb_epaper`'s `u8Colors_4gray` LUT on the TRMNL OG UC8179 panel.
+- **JavaScript fallback**: if `adaptive_epaper.exe` is missing, times out (10 s limit), or is bypassed (`adaptive: false`), Node falls back to `epaperEncoder.js` supporting `threshold`, `bayer` (4 × 4), `floyd-steinberg`, `atkinson`, `quantize`, `floyd-4gray`, and `atkinson-4gray`.
+
+Repeat comparisons locally at any time with:
+```powershell
+node scripts/compare-frames.mjs docs/hearth-source.png
+```
+See [docs/engine.md](docs/engine.md) for the complete mathematical breakdown.
+
+---
+
+### Custom TRMNL OG Firmware (v1.1.0)
+
+Built with **PlatformIO Core**, **Espressif32 6.10.0**, **Arduino**, **ArduinoJson 7.3.1**, and a pinned **`bb_epaper`** revision targeting `esp32-c3-devkitc-02` at 80 MHz CPU / 40 MHz QIO flash / `min_spiffs.csv`.
+
+#### Verified TRMNL OG Pinout (`firmware/include/inkdeck_config.h`)
+
+| Function | GPIO / Setting |
+| --- | --- |
+| SPI `SCK` / `MOSI` / `CS` | `7` / `8` / `6` @ 8 MHz |
+| Display `RST` / `DC` / `BUSY` | `10` / `5` / `4` |
+| Rear Button (active low, deep-sleep wake) | `2` |
+| Battery ADC (1:2 voltage divider) | `3` (16-sample average, 3,300–4,200 mV linear map) |
+| I²C `SDA` / `SCL` | `21` / `20` |
+
+#### Key Engineering Safeguards
+- **Zero-copy bitplane streaming**: downloads `48,000` bytes (1-bit) or `96,000` bytes (2-bit), verifies magic/version/dimensions/size/**IEEE CRC32**, then streams directly into UC8179 SRAM using a **100-byte stack row buffer** (no second 96 KB heap allocation).
+- **Wi-Fi radio shut down before panel refresh**: eliminates ESP32-C3 current-spike brownouts during the high-voltage e-paper drive phase.
+- **Anti-burn-in engine**:
+  - Guarantees UC8179 `DEEP_SLEEP` (HV charge pumps completely off) after every update.
+  - Skips identical frames via **SHA-256 hash** (over `bpp + payload`) on normal timer wakes.
+  - Enforces a **full grayscale LUT waveform** for every 2-bit frame.
+  - Enforces a full 1-bit refresh after `maxFastRefreshes` (1–10, default 4), on bit-depth change, or every **4 hours** of accumulated timer sleep.
+  - Runs a **24-hour deep clearing cycle** (solid black pass → solid white pass → new frame) that can interrupt unchanged skips.
+  - Checkpoints refresh counts to NVS every 5 refreshes.
+- **90-second hardware watchdog** (`esp_task_wdt`).
+- **Custom splash & offline screens**: PackBits-RLE compressed 800 × 480 bitmaps (`firmware/include/splash_screens.h`) for cold boot welcome, PC offline (retries: 2, 10, 20, then 30 min), and Wi-Fi offline (after 3 failures, grows by 5 min to 30 min). Regenerate anytime with `node scripts/generate-splash-screens.mjs`.
+- **Three `panelVariant` profiles**: `0` standard 4-gray (default for OG), `1` Gen 2, `2` darker V2 4-gray LUT. `darkGrayLut` flag forces V2 4-gray. Rotation combines device flip and frame flag via XOR.
+
+#### Rear Button Gestures (GPIO 2)
+
+| Gesture | Action |
+| --- | --- |
+| **Tap (< 2 s)** | Wake, sync immediately, and send `next` (queued activation/peek takes priority over advancing playlist) |
+| **Hold (2 to < 6.5 s)** | Send `clean` — run black→white anti-burn-in clearing flush + fresh image |
+| **Hold (≥ 6.5 s / ~7 s)** | Reopen the local Wi-Fi & server setup portal (`InkDeck-Setup-XXXX`) |
+
+> **Firmware compatibility note:** Use the supplied **1.1.0** firmware. Legacy `1.0.0` firmware clients are capped at 1-day sleep and hit an older compatibility branch where `mode` is set without `forceMode` (so the native C++ classifier can still emit 2-bit frames).
+
+---
+
+### Phone QR Companion Apps
+
+Open these mobile-friendly web pages directly on the same server (in LAN mode), or scan the QR code rendered right on the TRMNL OG display. Each action updates persistent JSON state under `data/` and triggers a fresh display render.
+
+| Completed Tasks (`/done`) | Daily Counters (`/intake`) | Acrylic Weather Cards (`/cards`) |
+| :---: | :---: | :---: |
+| [![Completed Tasks mobile page](docs/done.png)](docs/done.png) | [![Daily Counters mobile page](docs/intake.png)](docs/intake.png) | [![Acrylic Weather Cards mobile page](docs/cards.png)](docs/cards.png) |
+
+- **`/done` — Completed Tasks**: Log unlimited finished tasks per day with optional *"Anything left to do?"* follow-up notes, categories (`TASK`, `WORK`, `HOME`, `HEALTH`, `PROJECT`), edit/delete entries, and track daily streaks.
+- **`/intake` — Daily Counters**: Low-friction `+1` / `-1` daily dashboard (defaults: Meals, Water/Glass, Coffee/Tea, Soda/Can) — add, rename, customize, remove, or reset counters right from your phone.
+- **`/cards` — Acrylic Weather Cards**: Open **one 5-card pack per day** in full color on your phone (while displayed in monochrome/4-gray gallery layout on the TRMNL OG). Each card combines live **Open-Meteo** weather, a 30-year climate anomaly/rarity detector (`Normal`, `Unusual`, `Phenomenon`, `Record`), zero-duplicate global cities, and bubble-free C++17 + WebGL GLSL acrylic paint pouring art. Filter your collection by rarity or continent (`EU`, `AS`, `NA`, `SA`, `AF`, `OC`, `AN`). Also includes `cards-live.html` for live previewing.
+
+---
+
+## All 14 Bundled Plugins
+
+| Plugin ID | Name | Nominal Mode | Refresh | `data.js` | Native C++17 | Description |
+| --- | --- | :---: | :---: | :---: | :---: | :--- |
+| `acrylic-weather-cards` | Acrylic Weather Cards | 2-bit | 3600 s | Yes | `pour_gen.exe` | Daily 5-card collectible weather gallery with QR pack opener, rarity tiers, and bubble-free C++/GLSL acrylic pours. |
+| `christmas-bauble-shaders` | Generative Ornaments | 2-bit | 3600 s | Yes | `bauble_gen.exe` | Pair of procedural Christmas ornaments combining C++ textures with ten WebGL shaders. |
+| `christmas-family-photo` | Christmas Photo | 2-bit | 3600 s | Yes | — | Single photo framed in a translucent smoked glass border (uses `data/photos/christmas.jpg` or numbered placeholder). |
+| `christmas-hearth-shaders` | Christmas Hearth | 2-bit | 3600 s | Yes | `hearth_gen.exe` | Detailed stone fireplace with flickering flame reflections and five customizable stockings. |
+| `christmas-rubberhose` | Rubber Hose Countdown | 1-bit | 300 s | — | — | Cartoon-style countdown to Christmas Eve with Santa hats on digits and a string-light garland. |
+| `daily-done-log` | Completed Tasks | 1-bit | 300 s | Yes | — | QR-linked completed-task log with optional remaining-work notes and daily streak counter. |
+| `daily-intake-log` | Daily Counters | 1-bit | 300 s | Yes | — | QR-linked customizable grid of daily counters for meals, drinks, walks, or habits. |
+| `family-polaroid-collage` | Family Polaroid Collage | 2-bit | 3600 s | Yes | — | Rotating collage of 9 Polaroid snapshots highlighting a different featured photo each day (editable captions). |
+| `favrskov-news` | Din Avis Favrskov | 1-bit | 3600 s | Yes | — | Three latest headlines from [Din Avis Favrskov](https://dinavis.dk/favrskov/) in a 45° diagonal 3-strip layout (headlines remain in Danish). |
+| `ferro-cymatic-gallery` | Ferro-Cymatic Gallery | 2-bit | 3600 s | Yes | `ferro_gen.exe` | Five families of experimental procedural art (waves, magnetic fields, fractures) in a slim glass bezel. |
+| `fox-manga-chronicles` | Fox Manga Chronicles | 1-bit | 3600 s | Yes | `manga_gen.exe` | 100% offline 10-chapter daily medieval manga strip with GLSL screentones; auto-generates new campaigns forever. |
+| `morning-phrases` | Good Morning 3000 | 1-bit | 600 s | Yes | — | Plays through 3,000 English morning greetings (1 greeting/day) with a countdown until the next morning (Copenhagen time). |
+| `op-stripe-gallery` | Op-Stripe Vector Gallery | 2-bit | 3600 s | Yes | `stripe_gen.exe` | Five series of bold optical vector stripes with 12 randomized 2D SVG fill textures. |
+| `voxel-forest-weather` | Voxel Forest Weather | 1-bit* | 300 s | Yes | — | Live Three.js 3D voxel woodland reacting to real-time Open-Meteo weather and day/night lighting. |
+
+*\*The native C++17 classifier dynamically upgrades `voxel-forest-weather`, `favrskov-news`, and other rich scenes to 2-bit when their rendered pixels contain gradients or continuous tones.*
+
+---
+
+## Quick Start (Windows)
+
+### Prerequisites
+- **Windows 10/11** with PowerShell
+- **[Node.js 24](https://nodejs.org/en/download)** with npm (reference: Node 24.16 / npm 11.13)
+- **Google Chrome or Microsoft Edge** (auto-detected by Playwright Core)
+- **[Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/vs/older-downloads/)** with **Desktop development with C++** (x64 compiler + Windows SDK, default install path) — required to compile the 7 native C++17 executables
+- **[PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/methods/installer-script.html)** (only needed when building/flashing the TRMNL OG firmware)
+
+### 1. Install & Build Native Engines
 
 ```powershell
 git clone https://github.com/Tourettes99/InkDeck.git
 cd InkDeck
 npm ci --prefix server
 .\scripts\build-native.ps1
+Get-ChildItem server/native/*.exe,plugins/*/native/*.exe -Name
+```
+
+- `npm ci` installs locked dependencies and automatically runs `scripts/setup-three.mjs` to copy Three.js (and its license) into `voxel-forest-weather`.
+- `build-native.ps1` compiles all **7 native executables**:
+  1. `server/native/adaptive_epaper.exe`
+  2. `plugins/acrylic-weather-cards/native/pour_gen.exe`
+  3. `plugins/christmas-bauble-shaders/native/bauble_gen.exe`
+  4. `plugins/christmas-hearth-shaders/native/hearth_gen.exe`
+  5. `plugins/ferro-cymatic-gallery/native/ferro_gen.exe`
+  6. `plugins/fox-manga-chronicles/native/manga_gen.exe`
+  7. `plugins/op-stripe-gallery/native/stripe_gen.exe`
+
+*(You can skip `build-native.ps1` for a quick trial of JS-only plugins such as `christmas-rubberhose` using the built-in JS encoder fallback.)*
+
+### 2. Run Locally (Loopback)
+
+```powershell
 .\scripts\start-server.ps1
 ```
 
-Open [InkDeck Studio](http://127.0.0.1:8787). Choose **Show now** on a plugin, then **Save & refresh** after changing its settings. Check the plugins you want in a playlist and use **Schedule** to set active hours, weekdays or date ranges. Battery life figures are estimates.
+Open **[http://127.0.0.1:8787](http://127.0.0.1:8787)** to explore Studio, click **Show now** on any plugin, toggle **Raw browser image**, edit playlists, and test **Schedule**.
 
-The install step copies Three.js from the locked npm dependency into the voxel plugin. The build step compiles the adaptive encoder and six art generators. Without those executables, the server can still use its JavaScript encoder and run plugins such as the Christmas countdown.
+### 3. Enable LAN Mode for Your Display & Phone
 
-If the renderer cannot find Chromium, set `$env:INKDECK_CHROME_PATH` to the browser executable before starting the server. Set `$env:INKDECK_PORT` to change the default port of 8787.
-
-## Connect a TRMNL OG
-
-**Keep InkDeck on a trusted network.** The server starts on loopback. LAN mode also exposes Studio controls, plugin uploads, previews and phone pages. Uploaded plugins can run JavaScript on the PC. Only install code you trust. Do not forward the port to the internet. The optional `INKDECK_TOKEN` guards selected API routes. It does not cover every page or preview, and Studio does not automatically supply a token.
-
-1. Stop the local server with Ctrl+C. To allow the display and your phone to connect, restart it in the same PowerShell session with LAN access enabled.
-
-   ```powershell
-   $env:INKDECK_HOST = "0.0.0.0"
-   .\scripts\start-server.ps1
-   ```
-
-2. Note the **LAN Device** URL printed by the server. Check that the phone can reach it over your private Wi-Fi. Leave the server running.
-3. Install PlatformIO Core and connect the **ESP32-C3 TRMNL OG** with a USB-C data cable. Check the board and [pin assignments](firmware/include/inkdeck_config.h) before flashing. Uploading replaces the installed firmware. In a second terminal at the repository root, substitute the actual serial port for `COM5`.
-
-   ```powershell
-   pio run -d firmware
-   .\scripts\flash.ps1 -Port COM5 -Monitor
-   ```
-
-4. Connect to the device’s temporary `InkDeck-Setup-XXXX` network. Open the address shown on the panel and enter your 2.4 GHz Wi-Fi details and the PC’s LAN URL. You can also configure the device over USB from Studio.
-
-| Rear button | Action |
-| --- | --- |
-| Tap | Wake and sync or advance the playlist |
-| Hold for 2 to 6 seconds | Run a black-and-white clearing cycle and refresh |
-| Hold for about 7 seconds | Reopen Wi-Fi setup |
-
-The firmware compares frame hashes to skip unchanged images and verifies the downloaded payload with CRC32. Each `.inkd` file has a 24-byte header and either 48,000 bytes of monochrome pixels or 96,000 bytes of four-level grayscale pixels.
-
-## Explore the plugins
-
-| Collection | Plugins |
-| --- | --- |
-| Live information | Voxel Forest Weather, Din Avis Favrskov |
-| Art and comics | Ferro-Cymatic Gallery, Op-Stripe Vector Gallery, Fox Manga Chronicles |
-| Daily routines | Good Morning 3000, Completed Tasks, Daily Counters |
-| Seasonal displays | Rubber Hose Countdown, Generative Ornaments, Christmas Hearth |
-| Photos | Christmas Photo, Family Polaroid Collage |
-| Collectibles | Acrylic Weather Cards |
-
-**Phone controls.** Open `/done`, `/intake` or `/cards` on the same server, or scan the code on the display in LAN mode. Logs, collections, device state and rendered frames stay under the ignored `data/` directory. Several daily features use Copenhagen time.
-
-**Photos.** The examples use numbered placeholders. Add a JPEG at `data/photos/christmas.jpg` or up to nine JPEGs named `data/photos/photo1.jpg` through `photo9.jpg`. Set their captions in Studio and render again. Anyone with access to the server can see rendered previews.
-
-**External data.** Weather plugins use [Open-Meteo](https://open-meteo.com/). The news plugin displays headlines in the original Danish from [Din Avis Favrskov](https://dinavis.dk/favrskov/). These features need internet access for fresh data.
-
-**Weather cards.** A starter list of 12 cities lets you try two five-card packs. To expand the collection, download `countryInfo.txt` and `cities1000.zip` from [GeoNames](https://download.geonames.org/export/dump/). Place `countryInfo.txt` and the extracted `cities1000.txt` in `data/geonames/`, run `node scripts/build-world-cities.mjs` and restart the server.
-
-## Develop and test
-
-- [Build a screen](MASTER_PROMPT.md) with a minimal plugin, runtime reference and e-paper design checklist.
-- [Control InkDeck](AGENT_INSTRUCTIONS.md) from the CLI or HTTP API.
+Stop the loopback server (`Ctrl+C`) and restart bound to `0.0.0.0` **only on a trusted private Wi-Fi network**:
 
 ```powershell
-npm run test:render --prefix server
-pio run -d firmware
+$env:INKDECK_HOST = "0.0.0.0"
+.\scripts\start-server.ps1
 ```
 
-The test starts a temporary server on port 8799, renders the bundled plugins, checks the web pages and simulates device sync, frame validation, unchanged-frame skipping and a cleaning request. The PlatformIO command compiles firmware without uploading it. Neither test measures the behavior of a physical panel.
+Note the **`LAN Device`** URL printed in the startup banner (e.g., `http://192.168.1.50:8787`). Confirm your phone can open that URL before configuring the TRMNL OG. Allow inbound TCP on port `8787` for your private network in Windows Firewall if blocked.
+
+### 4. Build & Flash the TRMNL OG Firmware
+
+Connect the TRMNL OG with a **USB-C data cable**, find its serial port with `pio device list`, and replace `COM5` below with your port:
+
+```powershell
+pio run -d firmware -e trmnl_og
+.\scripts\flash.ps1 -Port COM5 -Monitor
+```
+
+Wait for the `InkDeck OS v1.1.0` banner in the serial monitor (`115200` baud). If the device doesn't enumerate, follow [TRMNL's flashing-mode guide](https://help.trmnl.com/en/articles/11936721-put-your-trmnl-in-flashing-mode). Close the serial monitor before sending USB commands from Studio.
+
+> **Equivalent PlatformIO commands:**
+> `pio run -d firmware -e trmnl_og -t upload --upload-port COM5`
+> `pio device monitor -d firmware -p COM5 -b 115200`
+
+### 5. First-Time Device Provisioning (3 Methods)
+
+Use your **2.4 GHz Wi-Fi** and the **PC's base LAN URL** (e.g., `http://192.168.1.50:8787` — do **not** append `/api/device/next`).
+
+- **A. Wi-Fi Captive Portal (recommended, wireless):** When unconfigured (or after holding the rear button ~7 s), the OG creates an open AP named **`InkDeck-Setup-XXXX`**. Join it on your phone, open the IP shown on the e-paper screen, enter SSID, password, base server URL, optional token, device name, `panelVariant`, and rotation, then tap **Save & Connect**. *(Portal times out after 10 min and sleeps 5 min.)*
+- **B. USB-C from Studio:** Open **First-time USB-C setup → Scan ports** while the setup portal is active (or during the 1.8 s cold-boot serial window), select the COM port, enter credentials + URL, and click **Send to device**.
+- **C. Compile-time defaults (`firmware/include/config.local.h`):** Copy `firmware/include/config.local.example.h` to `config.local.h`, or pass `-Ssid` / `-Password` / `-ServerUrl` to `scripts/flash.ps1`. Keep `config.local.h` private — NVS settings override compiled defaults.
+
+### 6. Optional: Start Automatically at Windows Sign-In
+
+```powershell
+# Optional: persist LAN binding for your Windows user account (trusted networks only)
+[Environment]::SetEnvironmentVariable("INKDECK_HOST", "0.0.0.0", "User")
+
+# Install Startup shortcut (creates InkDeck-Server.lnk)
+.\scripts\install-autostart.ps1
+```
+
+Logs write to `data/server-autostart.log`. Note that `scripts/run-server-autostart.ps1` waits 6 seconds and skips launch if port `8787` is already listening. To remove autostart: `.\scripts\uninstall-autostart.ps1` (stop any running Node process separately).
+
+---
+
+## Optional Plugin Setup (Photos & World Cities)
+
+- **Photos (`christmas-family-photo` & `family-polaroid-collage`):** The public repo ships numbered placeholders. Drop your own JPEGs into ignored `data/photos/`:
+  - `data/photos/christmas.jpg` for Christmas Photo
+  - `data/photos/photo1.jpg` through `photo9.jpg` for Family Polaroid Collage (set custom captions in Studio and re-render)
+- **Full World Cities Database (`acrylic-weather-cards`):** The repo ships a 12-city starter list (all continents, 2 sample packs). To expand to **170,000+ registered global cities**:
+  1. Download `countryInfo.txt` and `cities1000.zip` from [GeoNames](https://download.geonames.org/export/dump/).
+  2. Place `countryInfo.txt` and the extracted `cities1000.txt` in `data/geonames/`.
+  3. Run `node scripts/build-world-cities.mjs` and restart the server.
+- **External Data Notes:** Weather plugins query [Open-Meteo](https://open-meteo.com/); `favrskov-news` scrapes [Din Avis Favrskov](https://dinavis.dk/favrskov/) in Danish. Several daily schedules (greetings, daily logs, card packs) roll over on **Europe/Copenhagen** time.
+
+---
+
+## Environment Configuration Reference
+
+Variables are read directly from the process environment (`server/src/config.js`) — `.env` files are not automatically loaded.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `INKDECK_HOST` | `127.0.0.1` | Listen interface. Set `0.0.0.0` on trusted LANs (binding only to a LAN IP can break internal loopback rendering). |
+| `INKDECK_PORT` | `8787` | HTTP server port. Update device URL, CLI URL, and firewall rules to match. |
+| `INKDECK_CHROME_PATH` | Auto-detect | Explicit path to `chrome.exe`, `msedge.exe`, or `chromium`. |
+| `INKDECK_DATA_DIR` | `<repo>/data` | Override location for `state.json`, frames, logs, photos, and card collections (note: voxel/news caches, city script, and autostart log use `<repo>/data`). |
+| `INKDECK_TOKEN` | *(empty)* | Optional bearer token guarding management/device routes (see [Security & Network Model](#security--network-model)). |
+| `INKDECK_SERVER` | `http://127.0.0.1:8787` | Target server URL used only by `server/cli.js`. |
+
+---
+
+## Binary Frame Protocol (`.inkd` v1)
+
+Defined in `firmware/include/inkd_protocol.h` (all multi-byte fields **little-endian**):
+
+| Offset | Size | Field | Value / Notes |
+| :---: | :---: | --- | --- |
+| `0` | 4 B | `magic` | ASCII `"INKD"` |
+| `4` | 1 B | `version` | `1` |
+| `5` | 1 B | `bpp` | `1` (monochrome) or `2` (4-level grayscale) |
+| `6` | 1 B | `refreshHint` | `0`=auto, `1`=fast, `2`=full, `3`=clean |
+| `7` | 1 B | `flags` | Bit `0`: `FLIP180`, Bit `1`: `DARK_GRAY_LUT` |
+| `8` | 2 B | `width` | `800` |
+| `10` | 2 B | `height` | `480` |
+| `12` | 4 B | `payloadSize` | `48,000` (1-bit) or `96,000` (2-bit) |
+| `16` | 4 B | `crc32` | IEEE 802.3 CRC32 (`0xEDB88320`) over payload |
+| `20` | 4 B | `frameId` | First 32 bits of SHA-256 hash |
+| `24` | `N` B | `payload` | Packed row-major pixels (1-bit: 8 px/byte; 2-bit: 4 px/byte using OG wire map `[0, 2, 1, 3]`) |
+
+Total wire size: **48,024 bytes** (1-bit) or **96,024 bytes** (2-bit).
+
+---
+
+## CLI Reference (`server/cli.js`)
+
+```powershell
+node server/cli.js status                                       # Server, active frame & device telemetry
+node server/cli.js list                                         # List all installed plugins
+node server/cli.js playlists                                    # List all playlists and items
+node server/cli.js new-playlist "Office"                        # Create an empty playlist
+node server/cli.js push ./my-plugin --playlist=standard         # Validate, upload, render & assign plugin
+node server/cli.js render voxel-forest-weather                  # Force fresh render & print pixel stats
+node server/cli.js activate fox-manga-chronicles --refresh=full # Switch active plugin on device
+node server/cli.js config voxel-forest-weather '{"city":"Aarhus","latitude":56.1629,"longitude":10.2039}'
+node server/cli.js clean                                        # Queue black→white anti-burn-in flush
+node server/cli.js ports                                        # List USB-C serial ports
+node server/cli.js provision COM5 "WiFi" "Pass" http://192.168.1.50:8787
+```
+
+---
+
+## HTTP REST API Reference
+
+Routes marked **[T]** run `checkAuth` when `INKDECK_TOKEN` is set (accepts `Authorization: Bearer <token>` or `?token=<token>`).
+
+### Device & OTA
+- `GET /api/device/next` **[T]** — Primary firmware sync endpoint (returns refresh plan, `.inkd` frame URL, SHA-256 hash, sleep duration, peek ticks, or OTA offer)
+- `GET /api/device/frame/:pluginId/:hash.inkd` **[T]** — Download verified `.inkd` binary frame
+- `GET /api/device/ota` **[T]** — Download staged OTA firmware binary
+- `POST /api/device/clean` **[T]** — Queue anti-burn-in black→white clearing cycle
+
+### Plugins, Rendering & Quick Peek
+- `GET /api/status` **[T]** — Full server, playback, power report, device telemetry, and recent event history
+- `GET /api/plugins` **[T]** / `GET /api/plugins/:id` **[T]** — List or inspect plugins and last render stats
+- `POST /api/plugins` **[T]** — Upload/install plugin (`manifest`, `files`, optional `playlistId`, `activate`, `render`, `refreshMode`)
+- `PUT /api/plugins/:id/config` **[T]** — Update plugin config JSON and optionally re-render
+- `POST /api/plugins/:id/render` **[T]** — Force fresh Chromium + C++17 adaptive render
+- `POST /api/plugins/:id/activate` **[T]** — Activate plugin immediately
+- `DELETE /api/plugins/:id` **[T]** — Remove plugin
+- `POST /api/plugins/reload` **[T]** — Reload `plugins/` from disk
+- `POST /api/plugins/:id/peek` **[T]** — Queue 1-minute quick peek (`durationSeconds`, `stepSeconds`)
+- `DELETE /api/peek` **[T]** — Cancel active peek and restore prior plugin/playlist
+- `GET /api/plugins/:id/preview.png`, `GET /api/plugins/:id/raw.png`, `GET /api/preview/current.png` — Public preview PNGs
+
+### Playlists, Power & Schedules
+- `GET /api/playlists` **[T]** / `POST /api/playlists` **[T]** / `PUT /api/playlists/:id` **[T]** / `DELETE /api/playlists/:id` **[T]**
+- `POST /api/playlists/:id/select` **[T]** / `POST /api/playlists/:id/toggle/:pluginId` **[T]**
+- `POST /api/playlist` **[T]** / `POST /api/playlist/step` **[T]** / `POST /api/playlist/toggle/:id` **[T]**
+- `POST /api/power` **[T]** — Update global or per-playlist sleep duration & active window
+- `GET /api/schedules` **[T]** / `POST /api/schedules/check` **[T]** / `POST /api/schedules` **[T]** / `PUT /api/schedules/:id` **[T]** / `DELETE /api/schedules/:id` **[T]** / `POST /api/schedules/settings` **[T]**
+
+### Phone Companion Pages & APIs
+- `GET /done`, `GET /api/done`, `POST /api/done`, `PATCH /api/done/:id`, `DELETE /api/done/:id`
+- `GET /intake`, `POST /api/intake/bump`, `GET /api/intake`, `POST /api/intake/boxes`, `PATCH /api/intake/boxes/:id`, `DELETE /api/intake/boxes/:id`, `POST /api/intake/reset`
+- `GET /cards`, `GET /api/cards`, `GET /api/cards/:id/field`, `POST /api/cards/open-pack`, `POST /api/cards/page`
+
+### Utilities & USB Provisioning
+- `GET /api/geocode` **[T]** — Open-Meteo city search helper for Studio config forms
+- `GET /api/usb/ports` **[T]**, `POST /api/usb/command` **[T]**, `POST /api/usb/provision` **[T]**
+
+---
+
+## Wireless Firmware Updates (OTA)
+
+1. Bump `INKDECK_VERSION` in `firmware/platformio.ini`, rebuild, and test on one device over USB first.
+2. Stop the server, stage the binary and exact version marker, and restart:
+   ```powershell
+   pio run -d firmware -e trmnl_og
+   Copy-Item firmware/.pio/build/trmnl_og/firmware.bin firmware/ota-release.bin
+   Set-Content firmware/ota-version.txt -Value "1.1.0" -Encoding ascii
+   ```
+3. On normal sync, any device reporting a different non-empty firmware version receives `/api/device/ota`, flashes over HTTP, and reboots. Remove both files to withdraw the release. *(Use only on trusted isolated networks — OTA is plain HTTP without release signing.)*
+
+---
+
+## Repository Structure
+
+```text
+InkDeck/
+├── firmware/                  # ESP32-C3 PlatformIO firmware (v1.1.0)
+│   ├── include/               # Pinout, .inkd protocol, splash RLEs, config.local.example.h
+│   └── src/                   # main.cpp, display_engine.cpp, captive_portal.cpp, serial_config.cpp, storage.cpp
+├── server/                    # Node.js 24 PC Sync Server & Web Studio (v1.0.0)
+│   ├── cli.js                 # Automation & AI agent CLI
+│   ├── native/                # adaptive_epaper.cpp + build.bat → adaptive_epaper.exe
+│   ├── public/                # Studio UI + mobile pages (done.html, intake.html, cards.html, cards-live.html)
+│   └── src/                   # Express API, scheduler, powerEstimator, stores, pluginManager, renderer
+├── plugins/                   # 14 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
+├── scripts/                   # Start, build-native, flash, autostart, Three.js setup, city builder, compare-frames
+├── docs/                      # Detailed guides (setup.md, engine.md, firmware.md) + reference screenshots
+├── data/                      # Ignored local runtime state, frames, caches, photos, logs & card fields
+├── MASTER_PROMPT.md           # Prompt & runtime spec for designing new e-paper plugins
+└── AGENT_INSTRUCTIONS.md      # Complete guide for external AI agents pushing plugins
+```
+
+---
+
+## Security & Network Model
+
+- **Default is loopback-only (`127.0.0.1`)**. Only switch `INKDECK_HOST=0.0.0.0` on a trusted private home/lab network — **never port-forward InkDeck to the public internet**.
+- **HTTP & trust boundary**: uploaded plugins execute server-side `data.js` and are served statically at `/plugin-assets/...` (do not store API keys or secrets inside plugin folders).
+- **`INKDECK_TOKEN` scope**: when set, it protects routes marked **[T]** above. It does **not** protect preview PNGs or phone companion pages/APIs (`/done`, `/intake`, `/cards`), and stock Studio frontend requests do not automatically attach a bearer token.
+- **Setup AP**: `InkDeck-Setup-XXXX` is an open local AP while active — use it privately and close it immediately after provisioning.
+
+---
+
+## Verification, Diagnostics & Troubleshooting
+
+```powershell
+# Automated end-to-end test (spins up temporary server on port 8799)
+npm run test:render --prefix server
+
+# Compile firmware without uploading
+pio run -d firmware -e trmnl_og
+
+# Compare encoder modes on any PNG
+node scripts/compare-frames.mjs docs/hearth-source.png
+```
+
+| Symptom | First Check |
+| --- | --- |
+| `vcvars64.bat` not found | Verify VS 2022 Build Tools (C++ workload) default install path, or update the relevant `build.bat`. |
+| `EADDRINUSE` on `8787` | Check `Get-NetTCPConnection -LocalPort 8787 -State Listen` and stop any existing server or autostart instance. |
+| Missing `stats.adaptive` in render response | Ensure `server/native/adaptive_epaper.exe` exists and check server stdout for `[ADAPTIVE]` errors. |
+| Empty Voxel Forest preview | Confirm `npm ci --prefix server` ran `scripts/setup-three.mjs` and check `consoleErrors` on render. |
+| Phone/display cannot reach PC | Confirm startup banner prints a **LAN Device** URL (`INKDECK_HOST=0.0.0.0`), check 2.4 GHz Wi-Fi isolation & Windows Firewall. |
+| `wifi_connect_failed` on serial | Recheck 2.4 GHz SSID/password (15 s timeout; offline screen appears after 3 failures). |
+| Preview looks right, physical grays look inverted | Confirm `panelVariant` (`0` for standard OG) and verify the `[0, 2, 1, 3]` wire map in `epaperEncoder.js` matches flashed firmware `v1.1.0`. |
+| Ghosting or trails on screen | Press **Clean display** in Studio (or hold rear button 2–6 s) and wake the device. |
+
+---
+
+## Developing Plugins & AI Agent Integration
+
+- **[MASTER_PROMPT.md](MASTER_PROMPT.md)** — Minimal plugin template, `window.INKDECK` runtime API, `plugin.json` schema, and e-paper design checklist.
+- **[AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md)** — Step-by-step guide for external AI agents to inspect state, build plugins, and push them over CLI or HTTP.
+
+---
+
+## Backup, Update & Restore
+
+1. **Back up** (stop server first): copy `data/` privately (`state.json`, `photos/`, `done-log.json`, `intake-log.json`, `weather-cards.json`, `card-fields/`, `fox-manga-state.json`, `family-polaroid-state.json`), plus any custom plugins and `firmware/include/config.local.h`.
+2. **Update**: check `git status`, run `git pull --ff-only`, re-run `npm ci --prefix server`, re-run `.\scripts\build-native.ps1`, and re-run `npm run test:render --prefix server`.
+3. **Restore**: copy saved folders back, rebuild dependencies, start on loopback (`127.0.0.1`) to verify playlists/bookings/previews, then re-enable LAN mode if desired.
+
+---
+
+## Additional Documentation
+
+- **[docs/setup.md](docs/setup.md)** — Detailed Windows installation, LAN firewalling, env vars, autostart, backup & troubleshooting
+- **[docs/engine.md](docs/engine.md)** — Deep dive into the C++17 content-adaptive classifier, CLAHE, unsharp mask, gamma `1.85`, R2 jitter, JJN 12-tap diffusion & JS fallback
+- **[docs/firmware.md](docs/firmware.md)** — TRMNL OG hardware pinout, flashing, provisioning, refresh/anti-burn-in policy, OTA & serial diagnostics
+- **[MASTER_PROMPT.md](MASTER_PROMPT.md)** — Authoring new e-paper plugins
+- **[AGENT_INSTRUCTIONS.md](AGENT_INSTRUCTIONS.md)** — Controlling InkDeck via AI agents & automation
+
+---
+
+*Built as an independent local-first project. Weather data provided by [Open-Meteo](https://open-meteo.com/); news plugin fetches headlines from [Din Avis Favrskov](https://dinavis.dk/favrskov/).*
