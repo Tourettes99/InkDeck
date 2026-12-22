@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Daily Counters (QR Log)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      display: grid;
+      grid-template-columns: 556px 244px;
+      overflow: hidden;
+      border: 3px solid #000000;
+    }
+
+    /* LEFT MAIN DASHBOARD */
+    .left-col {
+      border-right: 3px solid #000000;
+      display: grid;
+      grid-template-rows: 58px 1fr 48px;
+      height: 100%;
+    }
+    .top-bar {
+      background: #000000;
+      color: #ffffff;
+      padding: 0 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .top-title {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .top-date {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .total-pill {
+      background: #ffffff;
+      color: #000000;
+      padding: 4px 11px;
+      font-family: Consolas, monospace;
+      font-size: 15px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    /* DYNAMIC AUTO-GRID OF ICON-FREE SQUARE BOXES (1 to 12 boxes!) */
+    .boxes-area {
+      padding: 14px 18px;
+      display: grid;
+      gap: 12px;
+      align-items: stretch;
+      overflow: hidden;
+    }
+    .sq-box {
+      border: 3px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      background: #ffffff;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+    }
+    .sq-head {
+      border-bottom: 2.5px solid #000000;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      color: #000000;
+    }
+    .sq-box.has-value .sq-head {
+      background: #000000;
+      color: #ffffff;
+    }
+    .sq-lbl {
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+    .sq-mid {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 8px;
+    }
+    .sq-num {
+      font-family: "Arial Black", "Segoe UI Black", Consolas, sans-serif;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .sq-foot {
+      border-top: 2px dashed #000000;
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    .pips {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .pip {
+      width: 8px;
+      height: 8px;
+      background: #000000;
+      display: inline-block;
+    }
+    .pip.empty {
+      background: #ffffff;
+      border: 1.5px solid #000000;
+    }
+
+    /* BOTTOM SUMMARY STRIP */
+    .bottom-bar {
+      border-top: 3px solid #000000;
+      padding: 0 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .reset-pill {
+      border: 2px solid #000000;
+      padding: 2px 8px;
+      font-size: 10.5px;
+    }
+
+    /* RIGHT QR COLUMN */
+    .right-col {
+      padding: 18px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff 0px,
+        #ffffff 9px,
+        #000000 9px,
+        #000000 10px
+      );
+    }
+    .qr-card {
+      background: #ffffff;
+      border: 3px solid #000000;
+      box-shadow: 5px 5px 0 #000000;
+      padding: 12px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .qr-kicker {
+      background: #000000;
+      color: #ffffff;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      padding: 3px 8px;
+      width: 100%;
+      text-transform: uppercase;
+    }
+    .qr-svg-wrap {
+      width: 174px;
+      height: 174px;
+      background: #ffffff;
+    }
+    .qr-svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+    .qr-cta {
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+    .qr-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .qr-url {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      border-top: 2px solid #000000;
+      padding-top: 6px;
+      width: 100%;
+      word-break: break-all;
+    }
+    .dev-pill {
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      padding: 5px 10px;
+      width: 100%;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+    }
+  </style>
+</head>
+<body>
+  <section class="left-col">
+    <header class="top-bar">
+      <div>
+        <div class="top-title" id="heading">DAILY COUNTERS</div>
+        <div class="top-date" id="todayDate">---</div>
+      </div>
+      <div class="total-pill" id="totalPill">0 TOTAL</div>
+    </header>
+
+    <main class="boxes-area" id="boxesArea"></main>
+
+    <footer class="bottom-bar">
+      <span id="summaryLine">4 CATEGORIES · 0 LOGGED</span>
+      <span class="reset-pill">RESET 00:00</span>
+    </footer>
+  </section>
+
+  <aside class="right-col">
+    <div class="qr-card">
+      <div class="qr-kicker">PHONE LOG</div>
+      <div class="qr-svg-wrap" id="qrWrap"></div>
+      <div class="qr-cta">Scan to edit</div>
+      <div class="qr-sub">Manage your counters from your phone</div>
+      <div class="qr-url" id="qrUrlText">192.168.1.100:8787/intake</div>
+    </div>
+    <div class="dev-pill" id="devMeta">WI-FI SYNC · READY</div>
+  </aside>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+      const dev = ctx.device || {};
+
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const now = d.nowIso ? new Date(d.nowIso) : new Date();
+      document.getElementById('heading').textContent = cfg.heading || 'DAILY COUNTERS';
+      document.getElementById('todayDate').textContent = now
+        .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+        .toUpperCase();
+
+      const boxes = Array.isArray(d.boxes) && d.boxes.length > 0
+        ? d.boxes
+        : [
+            { id: 'meals', name: 'Meals', count: 0, lastAt: null },
+            { id: 'water', name: 'Water / glass', count: 0, lastAt: null },
+            { id: 'coffee', name: 'Coffee / tea', count: 0, lastAt: null },
+            { id: 'soda', name: 'Soda / can', count: 0, lastAt: null },
+          ];
+
+      const totalAll = Number(d.totalAll ?? boxes.reduce((s, b) => s + Number(b.count || 0), 0));
+      document.getElementById('totalPill').textContent = `${totalAll} TOTAL`;
+      document.getElementById('summaryLine').textContent =
+        `${boxes.length} ${boxes.length === 1 ? 'COUNTER' : 'COUNTERS'}  ·  ${totalAll} LOGGED TODAY`;
+
+      // Choose clean grid geometry & typography scale based on number of user boxes (1..12)
+      const n = boxes.length;
+      let cols = 2, rows = 2, numPx = 64, lblPx = 14, maxPips = 6, showFoot = true;
+      if (n === 1) {
+        cols = 1; rows = 1; numPx = 112; lblPx = 20; maxPips = 12;
+      } else if (n === 2) {
+        cols = 2; rows = 1; numPx = 86; lblPx = 16; maxPips = 8;
+      } else if (n <= 4) {
+        cols = 2; rows = 2; numPx = 64; lblPx = 14; maxPips = 6;
+      } else if (n <= 6) {
+        cols = 3; rows = 2; numPx = 54; lblPx = 12.5; maxPips = 4;
+      } else if (n <= 9) {
+        cols = 3; rows = 3; numPx = 38; lblPx = 11.5; maxPips = 3; showFoot = true;
+      } else {
+        cols = 4; rows = 3; numPx = 34; lblPx = 10.5; maxPips = 0; showFoot = true;
+      }
+
+      const area = document.getElementById('boxesArea');
+      area.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      area.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+      if (n >= 7) area.style.gap = '9px';
+
+      function buildPips(val) {
+        if (maxPips <= 0) return '';
+        if (val <= 0) {
+          const emptyCount = Math.min(3, maxPips);
+          return '<span class="pip empty"></span>'.repeat(emptyCount);
+        }
+        const show = Math.min(val, maxPips);
+        let html = '<span class="pip"></span>'.repeat(show);
+        if (val > maxPips) html += `<span>+${val - maxPips}</span>`;
+        return html;
+      }
+
+      area.innerHTML = boxes
+        .map((b) => {
+          const val = Math.max(0, Number(b.count || 0));
+          const hasVal = val > 0;
+          const footHtml = showFoot
+            ? `<div class="sq-foot">
+                 ${maxPips > 0 ? `<div class="pips">${buildPips(val)}</div>` : ''}
+                 <span>${b.lastAt ? `${esc(b.lastAt)}` : 'NONE'}</span>
+               </div>`
+            : '';
+          return `
+            <div class="sq-box ${hasVal ? 'has-value' : ''}">
+              <div class="sq-head">
+                <span class="sq-lbl" style="font-size:${lblPx}px">${esc(b.name)}</span>
+              </div>
+              <div class="sq-mid">
+                <div class="sq-num" style="font-size:${numPx}px">${val}</div>
+              </div>
+              ${footHtml}
+            </div>
+          `;
+        })
+        .join('');
+
+      if (d.qrSvg) {
+        document.getElementById('qrWrap').innerHTML = d.qrSvg;
+      }
+      document.getElementById('qrUrlText').textContent = d.shortUrl || '192.168.1.100:8787/intake';
+
+      const batt = dev.batteryPct ? `BATT ${dev.batteryPct}%` : 'LOCAL';
+      document.getElementById('devMeta').textContent = `${batt} · ${now.toTimeString().slice(0, 5)}`;
+
+      if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+    })();
+  </script>
+</body>
+</html>

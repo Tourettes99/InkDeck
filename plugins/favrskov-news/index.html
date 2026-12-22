@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Din Avis Favrskov — 45° Layered Top 3</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      position: relative;
+      overflow: hidden;
+    }
+
+    svg.bg-layers {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Masthead tucked cleanly in top-left of Layer 1 (Black) */
+    .masthead {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      z-index: 10;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mast-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .mast-pill {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      border: 1.5px solid #ffffff;
+      padding: 2px 6px;
+    }
+
+    .story {
+      position: absolute;
+      z-index: 10;
+    }
+    .story-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .rank-badge {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      font-weight: 700;
+      line-height: 0.9;
+    }
+    .sec-tag {
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+    }
+    .headline {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19.5px;
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.01em;
+      margin-bottom: 5px;
+    }
+    .summary {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.28;
+    }
+
+    /* LAYER 1 (Top-Left 45° BLACK triangle: x + y <= 430)
+       Right-floated 45° wedge shapes text smoothly along the diagonal! */
+    .story-1 {
+      top: 50px;
+      left: 18px;
+      width: 360px;
+      height: 290px;
+      color: #ffffff;
+      overflow: hidden;
+    }
+    .story-1 .wedge-r {
+      float: right;
+      width: 290px;
+      height: 290px;
+      shape-outside: polygon(290px 0, 290px 290px, 0 290px);
+    }
+    .story-1 .sec-tag { background: #ffffff; color: #000000; }
+    .story-1 .headline { font-size: 20.5px; }
+
+    /* LAYER 2 (Center 45° GRAY strip: 430 < x + y <= 846)
+       A crisp 45°-angled white parallelogram sitting 100% INSIDE the gray strip,
+       with dual 45° shape-outside wedges so text flows naturally inside the slanted plaque! */
+    .story-2-wrap {
+      position: absolute;
+      top: 146px;
+      left: 164px;
+      width: 486px;
+      height: 170px;
+      z-index: 10;
+      color: #000000;
+      overflow: hidden;
+      padding: 8px 14px;
+    }
+    .story-2-wrap .wedge-l {
+      float: left;
+      width: 172px;
+      height: 172px;
+      shape-outside: polygon(0 0, 172px 0, 0 172px);
+    }
+    .story-2-wrap .wedge-r {
+      float: right;
+      width: 172px;
+      height: 172px;
+      shape-outside: polygon(172px 0, 172px 172px, 0 172px);
+    }
+    .story-2-wrap .sec-tag { background: #000000; color: #ffffff; }
+    .story-2-wrap .headline { font-size: 17.5px; line-height: 1.15; }
+    .story-2-wrap .summary { font-size: 11.8px; line-height: 1.24; }
+
+    /* LAYER 3 (Bottom-Right 45° WHITE triangle: x + y > 846)
+       Generous 45° left wedge guarantees clean white margin along the diagonal! */
+    .story-3 {
+      top: 244px;
+      right: 18px;
+      width: 396px;
+      height: 196px;
+      color: #000000;
+      text-align: right;
+      overflow: hidden;
+    }
+    .story-3 .wedge-l {
+      float: left;
+      width: 240px;
+      height: 196px;
+      shape-outside: polygon(0 0, 240px 0, 44px 196px, 0 196px);
+    }
+    .story-3 .story-meta { justify-content: flex-end; }
+    .story-3 .sec-tag { background: #000000; color: #ffffff; }
+    .story-3 .headline { font-size: 18.5px; }
+
+    .footer-stamp {
+      position: absolute;
+      bottom: 10px;
+      right: 18px;
+      z-index: 12;
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #000000;
+      border-top: 2px solid #000000;
+      padding-top: 4px;
+    }
+    .footer-left {
+      position: absolute;
+      bottom: 10px;
+      left: 16px;
+      z-index: 12;
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      background: #ffffff;
+      color: #000000;
+      border: 2px solid #000000;
+      padding: 2px 7px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Exact 45-degree layered diagonal bands (BLACK / GRAY / WHITE) + parallel 45° Layer-2 plaque -->
+  <svg class="bg-layers" viewBox="0 0 800 480" preserveAspectRatio="none">
+    <!-- Layer 3: Pure White base -->
+    <rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+
+    <!-- Layer 2: Middle 45° Gray band (x + y = 846 => (366,480) to (846,0)) -->
+    <polygon points="0,0 854,0 374,480 0,480" fill="#000000" />
+    <polygon points="0,0 846,0 366,480 0,480" fill="#c6c6c6" />
+    <line x1="362" y1="480" x2="842" y2="0" stroke="#ffffff" stroke-width="3" />
+
+    <!-- 45°-slanted white reading plaque sitting 100% INSIDE the Gray 45° strip (with crisp drop-shadow) -->
+    <!-- Top edge y=140: x=316..676 | Bottom edge y=322: x=134..494 (exact 45° sides!) -->
+    <polygon points="322,146 682,146 500,328 140,328" fill="#000000" />
+    <polygon points="316,140 676,140 494,322 134,322" fill="#ffffff" stroke="#000000" stroke-width="3" />
+
+    <!-- Layer 1: Top-Left 45° Solid Black band (x + y = 430 => (0,430) to (430,0)) -->
+    <polygon points="0,0 442,0 0,442" fill="#000000" />
+    <polygon points="0,0 435,0 0,435" fill="#ffffff" />
+    <polygon points="0,0 428,0 0,428" fill="#000000" />
+  </svg>
+
+  <div class="masthead">
+    <span class="mast-title" id="editionTitle">DIN AVIS &middot; FAVRSKOV</span>
+    <span class="mast-pill">TOP 3</span>
+  </div>
+
+  <div id="storiesRoot"></div>
+
+  <div class="footer-left" id="ftLeft">DINAVIS.DK/FAVRSKOV</div>
+  <div class="footer-stamp" id="ftRight">UPDATES HOURLY</div>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+      const dev = ctx.device || {};
+
+      document.getElementById('editionTitle').textContent = cfg.editionTitle || 'DIN AVIS · FAVRSKOV';
+
+      const showSummary = cfg.showSummary !== false;
+      const items = Array.isArray(d.items) ? d.items.slice(0, 3) : [];
+      const root = document.getElementById('storiesRoot');
+
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const trimText = (s, maxLen) => {
+        const clean = String(s || '').trim();
+        if (clean.length <= maxLen) return clean;
+        return clean.slice(0, maxLen - 1).replace(/\s+\S*$/, '').replace(/[.,;:!?]+$/, '') + '…';
+      };
+
+      const s1 = items[0] || {};
+      const s2 = items[1] || {};
+      const s3 = items[2] || {};
+
+      const renderBlock = (item, n, maxTitle, maxSum) => {
+        const hasSum = showSummary && item.summary && item.summary.trim().length > 0;
+        const timePart = item.publishedLabel ? `<span>${esc(item.publishedLabel)}</span>` : '';
+        const meta =
+          n === 3
+            ? `<div class="story-meta">${timePart}<span class="sec-tag">${esc(item.section || 'FAVRSKOV')}</span><span class="rank-badge">0${n}</span></div>`
+            : `<div class="story-meta"><span class="rank-badge">0${n}</span><span class="sec-tag">${esc(item.section || 'FAVRSKOV')}</span>${timePart}</div>`;
+        return `${meta}<div class="headline">${esc(trimText(item.title, maxTitle))}</div>${hasSum ? `<div class="summary">${esc(trimText(item.summary, maxSum))}</div>` : ''}`;
+      };
+
+      root.innerHTML = `
+        <article class="story story-1">
+          <div class="wedge-r"></div>
+          ${renderBlock(s1, 1, 86, 75)}
+        </article>
+        <article class="story-2-wrap">
+          <div class="wedge-l"></div>
+          <div class="wedge-r"></div>
+          ${renderBlock(s2, 2, 108, 86)}
+        </article>
+        <article class="story story-3">
+          <div class="wedge-l"></div>
+          ${renderBlock(s3, 3, 96, 86)}
+        </article>
+      `;
+
+      const fetched = d.fetchedAt ? new Date(d.fetchedAt) : new Date();
+      const timeTxt = fetched.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const nextTxt = d.nextUpdateIso
+        ? new Date(d.nextUpdateIso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      const batt = dev.batteryPct ? ` · BATT ${dev.batteryPct}%` : '';
+
+      document.getElementById('ftLeft').textContent = `${d.offline ? 'CACHED' : 'LIVE'} · UPDATED ${timeTxt}`;
+      document.getElementById('ftRight').textContent = `HOURLY${nextTxt ? ` (NEXT ${nextTxt})` : ''}${batt}`;
+
+      if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Good Morning 3000</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      overflow: hidden;
+      padding: 16px;
+    }
+
+    .poster {
+      width: 100%;
+      height: 100%;
+      border: 4px solid #000000;
+      display: grid;
+      grid-template-rows: 54px 1fr 56px;
+      position: relative;
+      background: #ffffff;
+    }
+
+    /* TOP BAR */
+    .top-bar {
+      background: #000000;
+      color: #ffffff;
+      padding: 0 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .top-title {
+      font-family: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .top-pill {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      border: 2px solid #ffffff;
+      padding: 3px 9px;
+      text-transform: uppercase;
+    }
+    .top-counter {
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      background: #ffffff;
+      color: #000000;
+      padding: 4px 11px;
+      text-transform: uppercase;
+    }
+
+    /* MAIN STAGE */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px 44px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Crisp decorative corner rules */
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: #000000;
+      border-style: solid;
+    }
+    .corner.tl { top: 12px; left: 12px; border-width: 3px 0 0 3px; }
+    .corner.tr { top: 12px; right: 12px; border-width: 3px 3px 0 0; }
+    .corner.bl { bottom: 12px; left: 12px; border-width: 0 0 3px 3px; }
+    .corner.br { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; }
+
+    /* MORNING VIEW */
+    .sun-emblem {
+      margin-bottom: 16px;
+    }
+    .morning-phrase {
+      font-family: "Arial Black", "Segoe UI Black", "Helvetica Neue", Arial, sans-serif;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: #000000;
+      max-width: 676px;
+      word-wrap: break-word;
+    }
+    .morning-rule {
+      width: 110px;
+      height: 5px;
+      background: #000000;
+      margin-top: 20px;
+    }
+    .morning-sub {
+      margin-top: 12px;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* WAITING VIEW */
+    .wait-kicker {
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border: 2.5px solid #000000;
+      padding: 4px 14px;
+      margin-bottom: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wait-hero {
+      font-family: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+      font-size: 62px;
+      font-weight: 900;
+      line-height: 1.0;
+      letter-spacing: -0.025em;
+      text-transform: uppercase;
+      color: #000000;
+      margin-bottom: 14px;
+    }
+    .wait-sentence {
+      font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.3;
+      max-width: 620px;
+      color: #000000;
+      margin-bottom: 20px;
+    }
+    .progress-wrap {
+      width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .progress-track {
+      width: 100%;
+      height: 16px;
+      border: 3px solid #000000;
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff,
+        #ffffff 4px,
+        #000000 4px,
+        #000000 5px
+      );
+    }
+    .progress-fill {
+      height: 100%;
+      background: #000000;
+    }
+
+    /* BOTTOM BAR */
+    .bottom-bar {
+      border-top: 3px solid #000000;
+      padding: 0 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: #ffffff;
+    }
+    .bottom-badge {
+      background: #000000;
+      color: #ffffff;
+      padding: 3px 9px;
+      font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="top-title" id="topTitle">GOOD MORNING</span>
+        <span class="top-pill" id="topWindow">08:00 – 09:10 DK</span>
+      </div>
+      <div class="top-counter" id="topCounter">#0001 / 3,000</div>
+    </header>
+
+    <main class="stage" id="stage"></main>
+
+    <footer class="bottom-bar">
+      <span id="bottomLeft">---</span>
+      <span id="bottomMid">REPLAY PLAYLIST · LOOP 1</span>
+      <span class="bottom-badge" id="bottomRight">DK TIME</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const d = ctx.data || {};
+      const clk = d.clock || { niceDate: '', clockStr: '08:00', tzShort: 'CET' };
+
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const pad4 = (n) => String(n || 1).padStart(4, '0');
+      const totalStr = Number(d.totalPhrases || 3000).toLocaleString('en-US');
+      const stage = document.getElementById('stage');
+
+      const cornersHtml = `
+        <span class="corner tl"></span>
+        <span class="corner tr"></span>
+        <span class="corner bl"></span>
+        <span class="corner br"></span>
+      `;
+
+      document.getElementById('topWindow').textContent = `${d.windowLabel || '08:00 – 09:10'} DK`;
+      document.getElementById('bottomLeft').textContent = `${clk.niceDate} · ${clk.clockStr} ${clk.tzShort}`;
+
+      if (d.mode === 'morning') {
+        document.getElementById('topTitle').textContent = 'GOOD MORNING';
+        document.getElementById('topCounter').textContent = `#${pad4(d.phraseNumber)} / ${totalStr}`;
+        document.getElementById('bottomMid').textContent = `REPLAY PLAYLIST · CYCLE ${d.cycleNumber || 1}`;
+        document.getElementById('bottomRight').textContent = `${d.remainingWindowMin || 70} MIN LEFT`;
+
+        const phrase = String(d.phrase || 'Good morning! Make today count.');
+        // Auto-size bold display font so every single one of the 3,000 phrases looks commanding with zero clipping!
+        let fontPx = 46;
+        if (phrase.length > 105) fontPx = 31;
+        else if (phrase.length > 82) fontPx = 35;
+        else if (phrase.length > 62) fontPx = 40;
+
+        stage.innerHTML = `
+          ${cornersHtml}
+          <svg class="sun-emblem" width="84" height="44" viewBox="0 0 84 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="38" x2="78" y2="38" stroke="#000000" stroke-width="3.5"/>
+            <path d="M 22 38 A 20 20 0 0 1 62 38 Z" fill="#000000"/>
+            <line x1="42" y1="3" x2="42" y2="12" stroke="#000000" stroke-width="3.2"/>
+            <line x1="17" y1="12" x2="24" y2="19" stroke="#000000" stroke-width="3.2"/>
+            <line x1="67" y1="12" x2="60" y2="19" stroke="#000000" stroke-width="3.2"/>
+            <line x1="7" y1="26" x2="15" y2="29" stroke="#000000" stroke-width="3"/>
+            <line x1="77" y1="26" x2="69" y2="29" stroke="#000000" stroke-width="3"/>
+          </svg>
+          <div class="morning-phrase" style="font-size:${fontPx}px">&ldquo;${esc(phrase)}&rdquo;</div>
+          <div class="morning-rule"></div>
+          <div class="morning-sub">FRESH DAILY PHRASE AT ${esc(d.startLabel || '08:00')} DANISH TIME</div>
+        `;
+      } else {
+        const h = Number(d.waitHours || 0);
+        const m = Number(d.waitMinutes || 0);
+        const hWord = h === 1 ? 'HOUR' : 'HOURS';
+        const mWord = m === 1 ? 'MIN' : 'MINS';
+        const hWordLow = h === 1 ? 'hour' : 'hours';
+        const mWordLow = m === 1 ? 'minute' : 'minutes';
+
+        let heroText = '';
+        let sentenceTime = '';
+        if (h > 0 && m > 0) {
+          heroText = `${h}H ${String(m).padStart(2, '0')}M`;
+          sentenceTime = `${h} ${hWordLow} and ${m} ${mWordLow}`;
+        } else if (h > 0) {
+          heroText = `${h} ${hWord}`;
+          sentenceTime = `${h} ${hWordLow}`;
+        } else {
+          heroText = `${m} ${mWord}`;
+          sentenceTime = `${m} ${mWordLow}`;
+        }
+
+        const pct = Math.max(0, Math.min(100, Number(d.waitProgressPct || 0)));
+
+        document.getElementById('topTitle').textContent = 'GOOD MORNING · STANDBY';
+        document.getElementById('topCounter').textContent = `NEXT #${pad4(d.upNextNumber)} / ${totalStr}`;
+        document.getElementById('bottomMid').textContent = `REPLAY PLAYLIST · CYCLE ${d.upNextCycle || 1}`;
+        document.getElementById('bottomRight').textContent = `NEXT AT ${d.startLabel || '08:00'} DK`;
+
+        stage.innerHTML = `
+          ${cornersHtml}
+          <div class="wait-kicker">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="6.5" stroke="#000" stroke-width="2"/>
+              <path d="M8 4.2V8.2L10.8 9.8" stroke="#000" stroke-width="2" stroke-linecap="square"/>
+            </svg>
+            NEXT GOOD MORNING PHRASE AT ${esc(d.startLabel || '08:00')} DANISH TIME
+          </div>
+          <div class="wait-hero">WAIT ${esc(heroText)}</div>
+          <div class="wait-sentence">
+            You need to wait ${esc(sentenceTime)} before a fresh Good Morning phrase showcases again.
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-labels">
+              <span>LAST SHOWN 09:10</span>
+              <span>${pct}% TO SUNRISE</span>
+              <span>NEXT 08:00 DK</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (window.INKDECK && window.INKDECK.ready) {
+        window.INKDECK.ready();
+      }
+    })();
+  </script>
+</body>
+</html>

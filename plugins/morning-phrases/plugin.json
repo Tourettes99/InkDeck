@@ -1,0 +1,78 @@
+{
+  "id": "morning-phrases",
+  "name": "Good Morning 3000",
+  "description": "A daily English greeting and a countdown until the next one.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "threshold",
+  "threshold": 148,
+  "contrast": 1.1,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 15000,
+  "refreshSeconds": 600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "auto"
+  },
+  "configSchema": {
+    "previewMode": {
+      "type": "select",
+      "label": "Display mode",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "force-morning",
+          "label": "Preview the greeting"
+        },
+        {
+          "value": "force-waiting",
+          "label": "Preview the countdown"
+        }
+      ],
+      "help": "By default the greeting runs from 08:00 to 09:10 in Copenhagen."
+    },
+    "timezone": {
+      "type": "text",
+      "label": "Time zone",
+      "placeholder": "Europe/Copenhagen",
+      "help": "Uses local daylight saving time."
+    },
+    "startHour": {
+      "type": "number",
+      "label": "Start hour",
+      "min": 0,
+      "max": 23,
+      "step": 1,
+      "help": "Defaults to 08:00."
+    },
+    "durationMinutes": {
+      "type": "number",
+      "label": "Duration in minutes",
+      "min": 10,
+      "max": 240,
+      "step": 5,
+      "help": "Defaults to 70 minutes."
+    }
+  },
+  "defaultConfig": {
+    "previewMode": "auto",
+    "timezone": "Europe/Copenhagen",
+    "startHour": 8,
+    "durationMinutes": 70
+  },
+  "tags": [
+    "morning",
+    "quotes",
+    "typography",
+    "danish-time",
+    "1bit",
+    "playlist"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "christmas-rubberhose",
+  "name": "Rubber Hose Countdown",
+  "description": "Count down to Christmas Eve with cartoon digits, Santa hats and a string of lights.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "atkinson",
+  "threshold": 145,
+  "contrast": 1.12,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 15000,
+  "refreshSeconds": 300,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "title": {
+      "type": "text",
+      "label": "Banner",
+      "placeholder": "CHRISTMAS EVE COUNTDOWN"
+    },
+    "subtitle": {
+      "type": "text",
+      "label": "Greeting",
+      "placeholder": "DEC 24 AT 18:00 · MERRY CHRISTMAS!"
+    },
+    "targetHour": {
+      "type": "number",
+      "label": "Christmas Eve start hour (0–23)",
+      "min": 0,
+      "max": 23,
+      "step": 1,
+      "help": "Defaults to 18:00 on December 24."
+    },
+    "showMinutes": {
+      "type": "boolean",
+      "label": "Include minutes"
+    }
+  },
+  "defaultConfig": {
+    "title": "CHRISTMAS EVE COUNTDOWN",
+    "subtitle": "DEC 24 AT 18:00 · CHRISTMAS IS COMING!",
+    "targetHour": 18,
+    "showMinutes": true
+  },
+  "tags": [
+    "christmas",
+    "rubber-hose",
+    "cartoon",
+    "countdown",
+    "1bit"
+  ]
+}

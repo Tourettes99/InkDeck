@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InkDeck 1.0 Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>InkDeck <span>1.0</span></h1>
+      <span class="badge">TRMNL OG Standalone</span>
+    </div>
+    <div class="topbar-meta" id="serverMeta">Connecting...</div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="bezel">
+        <div class="bezel-header">
+          <div class="bezel-title-row">
+            <span id="activeTitle">Loading...</span>
+            <span id="syncPill" class="sync-pill">Ready</span>
+          </div>
+          <span id="activeStats" class="mono">800&times;480</span>
+        </div>
+
+        <div class="epaper-screen">
+          <img id="previewImg" alt="E-Paper 1:1 Live Preview" width="800" height="480" />
+        </div>
+
+        <div id="syncBanner" class="sync-banner">
+          <span id="syncBannerText">Waiting for device status...</span>
+          <span id="syncCountdown" class="mono"></span>
+        </div>
+
+        <div class="bezel-footer">
+          <div class="btn-group">
+            <button id="btnPrev" class="btn" title="Previous plugin">&larr; Previous</button>
+            <button id="btnNext" class="btn primary" title="Next plugin">Next &rarr;</button>
+            <button id="btnRender" class="btn">Render again</button>
+            <button id="btnClean" class="btn danger">Clean display</button>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="chkRaw" />
+            <span>Raw browser image</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel-grid">
+        <div class="card">
+          <h2>Device telemetry (TRMNL OG)</h2>
+          <div id="deviceInfo" class="kv-list">No device has synced yet.</div>
+        </div>
+        <div class="card" id="powerCard">
+          <div class="card-head">
+            <h2>Playback &amp; power</h2>
+            <span id="powerSourcePill" class="plugin-pill">General</span>
+          </div>
+
+          <div class="form-row">
+            <label for="selPlayback">Mode</label>
+            <select id="selPlayback">
+              <option value="single">Keep one plugin on screen</option>
+              <option value="playlist">Rotate through playlist</option>
+            </select>
+          </div>
+
+          <div class="power-scope-tabs" id="powerScopeTabs">
+            <button type="button" class="scope-tab active" data-scope="global">All playlists</button>
+            <button type="button" class="scope-tab" data-scope="playlist" id="btnScopePlaylist">Per playlist</button>
+          </div>
+
+          <div id="playlistPowerToggleWrap" class="pl-power-toggle" hidden>
+            <div class="form-row pl-power-picker-row">
+              <label for="selPowerPlaylist">Playlist to configure</label>
+              <select id="selPowerPlaylist" aria-label="Power profile playlist"></select>
+              <div id="powerPlHint" class="field-help"></div>
+            </div>
+            <label class="bool-row">
+              <input type="checkbox" id="chkUsePlPower" />
+              <span id="lblUsePlPower">Use a custom power profile for this playlist</span>
+            </label>
+          </div>
+
+          <div id="powerControlsBox">
+            <div class="form-row">
+              <div class="slider-head">
+                <label for="rngSleep">Sleep between updates</label>
+                <span id="valSleepLabel" class="mono slider-val">5 min</span>
+              </div>
+
+              <div class="sleep-slider-wrap" id="sleepSliderWrap">
+                <div id="sleepHoverTip" class="sleep-hover-tip" hidden></div>
+                <input id="rngSleep" type="range" min="0" max="17" step="1" value="4" />
+                <div class="sleep-ticks" id="sleepTicks"></div>
+                <div class="sleep-scale-labels mono">
+                  <span>20s</span>
+                  <span>5m</span>
+                  <span>1h</span>
+                  <span>12h</span>
+                  <span>7 days</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="batterySummaryBox" class="battery-summary"></div>
+
+            <div class="window-save-box">
+              <label class="bool-row">
+                <input type="checkbox" id="chkActiveWindow" />
+                <span>Only refresh during selected hours</span>
+              </label>
+              <div id="windowInputsWrap" class="window-inputs" hidden>
+                <div class="two-col">
+                  <div>
+                    <label for="inpWinStart">Start time</label>
+                    <input id="inpWinStart" type="time" value="07:00" />
+                  </div>
+                  <div>
+                    <label for="inpWinEnd">End time</label>
+                    <input id="inpWinEnd" type="time" value="22:00" />
+                  </div>
+                </div>
+                <div id="windowGainBadge" class="window-gain"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="sleepHint" class="small-note"></div>
+        </div>
+      </div>
+
+      <div class="card" id="powerReportCard">
+        <div class="card-head">
+          <h2>Power &amp; battery life</h2>
+          <span id="powerReportModePill" class="plugin-pill">7-day estimate</span>
+        </div>
+
+        <div id="powerKpiGrid" class="power-kpi-grid"></div>
+
+        <div class="power-breakdown-head">
+          <span>Usage by playlist</span>
+          <span id="powerBaselineNote" class="small-note" style="margin:0"></span>
+        </div>
+        <div id="powerReportRows" class="power-report-rows"></div>
+      </div>
+
+      <details class="card usb-details">
+        <summary>First-time USB-C setup</summary>
+        <div class="usb-inner">
+          <div class="card-head">
+            <span class="small-note" style="margin:0">Once Wi-Fi is configured, the device can sync and receive firmware updates wirelessly.</span>
+            <button id="btnScanPorts" class="btn small">Scan ports</button>
+          </div>
+          <div class="usb-grid">
+            <select id="selPort"><option value="">Connect the device and scan</option></select>
+            <input id="inpSsid" placeholder="Wi-Fi SSID (2.4 GHz)" />
+            <input id="inpPass" type="password" placeholder="Wi-Fi Password" />
+            <input id="inpServerUrl" placeholder="http://192.168.1.100:8787" />
+            <button id="btnProvision" class="btn primary">Send to device</button>
+          </div>
+          <div id="usbStatus" class="mono small-note"></div>
+        </div>
+      </details>
+    </section>
+
+    <aside class="side-col">
+      <div class="card">
+        <div class="card-head">
+          <h2>Plugins &amp; playlists</h2>
+          <button id="btnReload" class="btn small">Reload</button>
+        </div>
+
+        <div class="playlist-bar">
+          <select id="selPlaylist" aria-label="Choose playlist"></select>
+          <button id="btnOpenSchedule" class="btn small" type="button" title="Schedule playlists">Schedule</button>
+          <button id="btnToggleNewPl" class="btn small primary" type="button">+ New</button>
+          <button id="btnDeletePl" class="btn small" type="button" title="Delete selected playlist">Delete</button>
+        </div>
+
+        <div id="activeBookingBanner" class="booking-pill-banner" hidden></div>
+
+        <div id="newPlaylistBox" class="new-pl-box" hidden>
+          <input id="inpNewPlName" type="text" placeholder="New playlist name..." />
+          <button id="btnCreatePl" class="btn small primary" type="button">Create</button>
+          <button id="btnCancelPl" class="btn small" type="button">&times;</button>
+        </div>
+
+        <p class="hint" id="playlistHint">Select a plugin to display it. Check the plugins you want in this playlist.</p>
+        <div id="emptyPlaylistNotice" class="empty-pl-notice" hidden></div>
+        <div id="pluginList" class="plugin-list"></div>
+      </div>
+
+      <div class="card" id="tuningCard">
+        <h2>Settings (<span id="tuningName">-</span>)</h2>
+
+        <div id="dynamicConfigForm" class="dynamic-form"></div>
+
+        <details class="sub-details" open>
+          <summary>Automatic e-paper processing (C++17)</summary>
+          <div class="sub-inner">
+            <div id="adaptiveInfoBox" class="small-note" style="line-height:1.55;">
+              InkDeck analyzes the image to choose gray levels, contrast and dithering.
+            </div>
+            <div class="form-row" style="margin-top:8px;">
+              <label for="inpPluginRefresh">Default refresh interval (seconds)</label>
+              <input id="inpPluginRefresh" type="number" min="15" max="86400" value="300" />
+            </div>
+          </div>
+        </details>
+
+        <details class="sub-details">
+          <summary>Edit raw JSON</summary>
+          <div class="sub-inner">
+            <textarea id="txtConfig" rows="4" class="mono auto-resize"></textarea>
+          </div>
+        </details>
+
+        <button id="btnApplyTuning" class="btn primary full">Save &amp; refresh</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Playlist Booking / Scheduling Modal Popup -->
+  <div id="scheduleModal" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="schedModalTitle">Playlist schedule</h2>
+          <p class="modal-sub">Choose when each playlist runs. Bookings cannot overlap.</p>
+        </div>
+        <button id="btnCloseSchedule" class="btn small" type="button">&times; Close</button>
+      </div>
+
+      <div class="sched-global-row">
+        <label class="sched-switch">
+          <input type="checkbox" id="chkSchedEnabled" checked />
+          <span>Enable scheduling</span>
+        </label>
+        <div class="sched-fallback">
+          <label for="selFallbackPl">Default playlist</label>
+          <select id="selFallbackPl"></select>
+        </div>
+      </div>
+
+      <div class="timeline-card">
+        <div class="timeline-head">
+          <strong>Reserved times (24 hours)</strong>
+          <div class="timeline-date-wrap">
+            <label for="inpTimelineDate">Date</label>
+            <input type="date" id="inpTimelineDate" />
+          </div>
+        </div>
+        <div class="timeline-bar" id="timelineBar"></div>
+        <div class="timeline-ticks mono">
+          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+        </div>
+        <div id="timelineLegend" class="timeline-legend"></div>
+      </div>
+
+      <form id="scheduleForm" class="sched-form">
+        <div id="editBookingBanner" class="edit-booking-banner" hidden>
+          <span id="editBookingLabel">Editing booking...</span>
+          <button type="button" id="btnCancelEditBooking" class="btn small">Cancel edit</button>
+        </div>
+
+        <div class="form-row">
+          <div class="sched-pl-label-row">
+            <label for="selSchedPl" style="margin-bottom:0">Playlist to show</label>
+            <button type="button" id="btnSchedPlPower" class="link-btn">Edit power profile &rarr;</button>
+          </div>
+          <select id="selSchedPl"></select>
+          <div id="schedPlPowerNote" class="field-help"></div>
+        </div>
+
+        <div class="rule-help">Select <strong>Active</strong> to apply a filter or <strong>Ignore</strong> to skip it.</div>
+
+        <!-- Rule 1: Time of day -->
+        <div class="rule-card active" data-rule="useTime">
+          <div class="rule-head">
+            <div>
+              <strong>Time (HH:MM – HH:MM)</strong>
+              <span class="rule-note" data-ignored-text="All hours">Only between selected times</span>
+            </div>
+            <button type="button" class="rule-toggle active" data-rule-toggle="useTime">Active</button>
+          </div>
+          <div class="rule-body two-col">
+            <div>
+              <label for="inpSchedStartTime">Start</label>
+              <input id="inpSchedStartTime" type="time" value="08:00" />
+            </div>
+            <div>
+              <label for="inpSchedEndTime">End</label>
+              <input id="inpSchedEndTime" type="time" value="16:00" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Rule 2: Weekdays -->
+        <div class="rule-card ignored" data-rule="useWeekdays">
+          <div class="rule-head">
+            <div>
+              <strong>Weekdays</strong>
+              <span class="rule-note" data-ignored-text="Every weekday">Only on selected weekdays</span>
+            </div>
+            <button type="button" class="rule-toggle" data-rule-toggle="useWeekdays">Ignore</button>
+          </div>
+          <div class="rule-body">
+            <div class="dow-picker" id="dowPicker">
+              <button type="button" class="dow-btn active" data-dow="1">Mon</button>
+              <button type="button" class="dow-btn active" data-dow="2">Tue</button>
+              <button type="button" class="dow-btn active" data-dow="3">Wed</button>
+              <button type="button" class="dow-btn active" data-dow="4">Thu</button>
+              <button type="button" class="dow-btn active" data-dow="5">Fri</button>
+              <button type="button" class="dow-btn" data-dow="6">Sat</button>
+              <button type="button" class="dow-btn" data-dow="0">Sun</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rule 3: Day of month -->
+        <div class="rule-card ignored" data-rule="useMonthDays">
+          <div class="rule-head">
+            <div>
+              <strong>Day of month</strong>
+              <span class="rule-note" data-ignored-text="All days of the month">Repeat this range each month</span>
+            </div>
+            <button type="button" class="rule-toggle" data-rule-toggle="useMonthDays">Ignore</button>
+          </div>
+          <div class="rule-body two-col">
+            <div>
+              <label for="inpMonthDayStart">Start day (1–31)</label>
+              <input id="inpMonthDayStart" type="number" min="1" max="31" value="1" />
+            </div>
+            <div>
+              <label for="inpMonthDayEnd">End day (1–31)</label>
+              <input id="inpMonthDayEnd" type="number" min="1" max="31" value="5" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Rule 4: Yearly date range -->
+        <div class="rule-card ignored" data-rule="useYearRange">
+          <div class="rule-head">
+            <div>
+              <strong>Annual date range</strong>
+              <span class="rule-note" data-ignored-text="All year">Repeat each year</span>
+            </div>
+            <button type="button" class="rule-toggle" data-rule-toggle="useYearRange">Ignore</button>
+          </div>
+          <div class="rule-body two-col">
+            <div>
+              <label>Start date</label>
+              <div class="two-col">
+                <input id="inpYearStartDay" type="number" min="1" max="31" value="1" title="Day" />
+                <select id="selYearStartMonth">
+                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10">October</option><option value="11">November</option><option value="12" selected>December</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label>End date</label>
+              <div class="two-col">
+                <input id="inpYearEndDay" type="number" min="1" max="31" value="26" title="Day" />
+                <select id="selYearEndMonth">
+                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10">October</option><option value="11">November</option><option value="12" selected>December</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rule 5: Exact period from -> to -->
+        <div class="rule-card ignored" data-rule="usePeriod">
+          <div class="rule-head">
+            <div>
+              <strong>Specific date range</strong>
+              <span class="rule-note" data-ignored-text="No date limits">Only between these dates and times</span>
+            </div>
+            <button type="button" class="rule-toggle" data-rule-toggle="usePeriod">Ignore</button>
+          </div>
+          <div class="rule-body two-col">
+            <div>
+              <label for="inpPeriodStart">Start date &amp; time</label>
+              <input id="inpPeriodStart" type="datetime-local" />
+            </div>
+            <div>
+              <label for="inpPeriodEnd">End date &amp; time</label>
+              <input id="inpPeriodEnd" type="datetime-local" />
+            </div>
+          </div>
+        </div>
+
+        <div id="schedCheckBox" class="sched-check-box">Checking availability...</div>
+
+        <button type="submit" id="btnSaveBooking" class="btn primary full">Book time</button>
+      </form>
+
+      <div class="sched-list-section">
+        <h3>All bookings (<span id="schedCountLbl">0</span>)</h3>
+        <div id="schedList" class="sched-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+{
+  "id": "christmas-family-photo",
+  "name": "Christmas Photo",
+  "description": "Frame a photo with a translucent glass border in four shades of gray.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "floyd-4gray",
+  "threshold": 144,
+  "contrast": 1.06,
+  "gamma": 1.04,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "pillLeft": {
+      "type": "text",
+      "label": "Left caption",
+      "placeholder": "MERRY CHRISTMAS"
+    },
+    "pillRight": {
+      "type": "text",
+      "label": "Right caption",
+      "placeholder": "FAMILY"
+    },
+    "showPill": {
+      "type": "boolean",
+      "label": "Show caption"
+    },
+    "cropMode": {
+      "type": "select",
+      "label": "Crop mode",
+      "options": [
+        {
+          "value": "contain",
+          "label": "Fit the entire photo"
+        },
+        {
+          "value": "cover",
+          "label": "Fill the frame"
+        }
+      ]
+    }
+  },
+  "defaultConfig": {
+    "pillLeft": "MERRY CHRISTMAS",
+    "pillRight": "FAMILY",
+    "showPill": true,
+    "cropMode": "contain"
+  },
+  "tags": [
+    "christmas",
+    "photo",
+    "family",
+    "liquid-glass",
+    "glsl",
+    "2bit"
+  ]
+}

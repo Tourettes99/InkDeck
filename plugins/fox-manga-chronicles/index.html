@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Fox Manga Chronicles</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 800px;
+      height: 480px;
+      overflow: hidden;
+      background: #ffffff;
+      position: relative;
+    }
+    #glCanvas, #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+    }
+    #glCanvas { z-index: 1; }
+    #overlayCanvas { z-index: 2; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas" width="800" height="480"></canvas>
+  <canvas id="overlayCanvas" width="1600" height="960"></canvas>
+
+  <script src="/plugin-assets/fox-manga-chronicles/mangaDrawer.js"></script>
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+
+      function finish() {
+        if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+      }
+
+      if (!d.campaign || !d.chapter || !window.INKDECK_MANGA) {
+        return finish();
+      }
+
+      // 1. Render crisp 2x-supersampled (1600x960) black-ink artwork + separate sharp lettering overlay!
+      const artCanvas = document.createElement('canvas');
+      const overlayCanvas = document.getElementById('overlayCanvas');
+      window.INKDECK_MANGA.drawMangaPage(artCanvas, overlayCanvas, d.campaign, d.chapter, d.todayKey);
+
+      function decodeB64(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      // 2. Post-process via WebGL GLSL Japanese Manga Screentone Halftone Shader!
+      const glCanvas = document.getElementById('glCanvas');
+      const gl =
+        glCanvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false }) ||
+        glCanvas.getContext('experimental-webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false });
+
+      if (!gl || !d.toneB64) {
+        const c2d = glCanvas.getContext('2d');
+        c2d.drawImage(artCanvas, 0, 0, 800, 480);
+        return finish();
+      }
+
+      const VERT = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const FRAG = `
+        precision highp float;
+        varying vec2 vUv;
+
+        uniform sampler2D uArt;
+        uniform sampler2D uTone;
+        uniform vec2 uRes;
+        uniform float uDotFreq;
+
+        // Authentic 45-degree rotated Japanese manga Ben-Day halftone screentone!
+        float mangaScreentone(vec2 fragPx, float toneVal, float freq) {
+          float c = 0.70710678;
+          vec2 rot = vec2(
+            fragPx.x * c - fragPx.y * c,
+            fragPx.x * c + fragPx.y * c
+          );
+          vec2 cell = fract(rot / freq) - 0.5;
+          float dist = length(cell);
+          // Radius scales smoothly with darkness so light tones get fine dots, dark tones dense mesh!
+          float radius = sqrt(clamp(1.0 - toneVal, 0.0, 1.0)) * 0.62;
+          return dist < radius ? 0.0 : 1.0;
+        }
+
+        void main() {
+          vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+          vec2 fragPx = uv * uRes;
+
+          float artLum = texture2D(uArt, uv).r;
+          vec4 T = texture2D(uTone, uv);
+          float paperGrain = T.g - 0.5;
+          float wash = T.a - 0.5;
+
+          // Keep pure black ink outlines & pure white speech bubbles / gutters 100% RAZOR-SHARP!
+          if (artLum < 0.16) {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+            return;
+          }
+          if (artLum > 0.92) {
+            gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0);
+            return;
+          }
+
+          // Modulate gray mid-tones very gently with C++17 paper fiber grain & atmospheric wash
+          float modulated = clamp(artLum + paperGrain * 0.09 + wash * 0.06, 0.08, 0.95);
+
+          // Convert gray fill into authentic crisp 45-degree manga screentone dots!
+          float dotInk = mangaScreentone(fragPx, modulated, uDotFreq);
+          gl_FragColor = vec4(vec3(dotInk), 1.0);
+        }
+      `;
+
+      function compile(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          console.error('GLSL error:', gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      // Texture 0: crisp inked manga page
+      const texArt = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texArt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artCanvas);
+
+      // Texture 1: C++17 procedural atmosphere, paper grain & ink wash tensor
+      const texTone = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, texTone);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        Number(d.toneWidth || 400),
+        Number(d.toneHeight || 240),
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        decodeB64(d.toneB64)
+      );
+
+      const scaleMode = String(cfg.screentoneScale || 'classic');
+      const dotFreq = scaleMode === 'fine' ? 3.5 : scaleMode === 'bold' ? 6.0 : 4.5;
+
+      gl.viewport(0, 0, 800, 480);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uArt'), 0);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uTone'), 1);
+      gl.uniform2f(gl.getUniformLocation(prog, 'uRes'), 800.0, 480.0);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uDotFreq'), dotFreq);
+
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.finish();
+      finish();
+    })();
+  </script>
+</body>
+</html>

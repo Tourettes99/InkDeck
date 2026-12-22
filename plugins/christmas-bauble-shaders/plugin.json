@@ -1,0 +1,84 @@
+{
+  "id": "christmas-bauble-shaders",
+  "name": "Generative Ornaments",
+  "description": "A pair of Christmas ornaments with C++ textures and ten WebGL shaders.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "atkinson-4gray",
+  "threshold": 144,
+  "contrast": 1.12,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "title": {
+      "type": "text",
+      "label": "Title",
+      "placeholder": "GENERATIVE ORNAMENTS"
+    },
+    "styleBias": {
+      "type": "select",
+      "label": "Shader style",
+      "options": [
+        {
+          "value": "random",
+          "label": "Mix all ten shaders"
+        },
+        {
+          "value": "nordic",
+          "label": "Nordic knit, stars and peppermint"
+        },
+        {
+          "value": "geometric",
+          "label": "Geometric patterns and glass"
+        },
+        {
+          "value": "organic",
+          "label": "Organic ice, marble and ribbons"
+        }
+      ],
+      "help": "Choose which textures to include."
+    },
+    "cacheMinutes": {
+      "type": "number",
+      "label": "New ornaments every (minutes)",
+      "min": 5,
+      "max": 1440,
+      "step": 5,
+      "help": "Defaults to one hour."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Fixed seed (optional)",
+      "placeholder": "Leave blank for random textures",
+      "help": "Enter the seed from the screen to recreate a pair."
+    },
+    "showTechBar": {
+      "type": "boolean",
+      "label": "Show shader details and seed"
+    }
+  },
+  "defaultConfig": {
+    "title": "GENERATIVE ORNAMENTS",
+    "styleBias": "random",
+    "cacheMinutes": 60,
+    "seed": "",
+    "showTechBar": true
+  },
+  "tags": [
+    "christmas",
+    "generative",
+    "glsl",
+    "webgl",
+    "cpp",
+    "2bit"
+  ]
+}

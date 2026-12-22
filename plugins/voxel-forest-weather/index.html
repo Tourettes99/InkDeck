@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Voxel Forest Live Weather</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      position: relative;
+      overflow: hidden;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    canvas#viewport {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+    }
+
+    /* Crisp print-editorial HUD cards floating cleanly over open sky */
+    .hud-main {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      padding: 10px 14px;
+      min-width: 224px;
+    }
+    .hud-city {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-bottom: 2px solid #000;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hud-temp-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .hud-temp {
+      font-family: Consolas, monospace;
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+    }
+    .hud-cond-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hud-cond {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+    .hud-feels {
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .hud-metrics {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1.5px solid #000;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .hud-clock {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      padding: 7px 11px;
+      text-align: right;
+    }
+    .clock-time {
+      font-family: Consolas, monospace;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .hud-clock.night {
+      background: #000000;
+      color: #ffffff;
+      border-color: #ffffff;
+      box-shadow: 4px 4px 0 #000000;
+    }
+    .clock-sub {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-top: 3px;
+    }
+
+    .bottom-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36px;
+      background: #ffffff;
+      border-top: 2.5px solid #000000;
+      padding: 0 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .forecast-strip {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .f-item {
+      display: flex;
+      gap: 4px;
+      align-items: baseline;
+    }
+    .f-hr { font-weight: 700; }
+    .f-t { font-weight: 900; }
+    .bar-right {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewport" width="800" height="480"></canvas>
+
+  <div class="hud-main">
+    <div class="hud-city">
+      <span id="cityName">COPENHAGEN</span>
+      <span id="rangeText">--/--°</span>
+    </div>
+    <div class="hud-temp-row">
+      <div class="hud-temp" id="tempVal">--°</div>
+      <div class="hud-cond-col">
+        <div class="hud-cond" id="condVal">Loading...</div>
+        <div class="hud-feels" id="feelsVal">Feels like --°</div>
+      </div>
+    </div>
+    <div class="hud-metrics">
+      <span id="windVal">WIND -- m/s</span>
+      <span id="cloudVal">SKY --%</span>
+      <span id="humVal">RH --%</span>
+    </div>
+  </div>
+
+  <div class="hud-clock">
+    <div class="clock-time" id="clockVal">00:00</div>
+    <div class="clock-sub" id="sunVal">↑ --:-- · ↓ --:--</div>
+  </div>
+
+  <footer class="bottom-bar">
+    <div class="forecast-strip" id="forecastStrip"></div>
+    <div class="bar-right" id="statusRight">OPEN-METEO LIVE</div>
+  </footer>
+
+  <script type="module">
+    import { renderVoxelForest } from './scene.js';
+
+    const ctx = window.INKDECK || { data: {}, device: {} };
+    const d = ctx.data || {};
+    const s = d.scene || {
+      city: 'Copenhagen',
+      temp: 4,
+      feelsLike: 1,
+      dayMin: 1,
+      dayMax: 6,
+      label: 'Partly cloudy',
+      windMs: 4.5,
+      windDeg: 240,
+      windCompass: 'SW',
+      cloudCover: 50,
+      humidity: 76,
+      isDay: true,
+      localTime: '12:00',
+      sunrise: '08:20',
+      sunset: '15:45',
+      sunProgress: 0.5,
+      rainIntensity: 0,
+      snowIntensity: 0,
+      fogIntensity: 0,
+      hasLightning: false,
+      snowGround: false,
+      iceStream: false,
+    };
+
+    document.getElementById('cityName').textContent = (s.city || 'COPENHAGEN').toUpperCase();
+    document.getElementById('rangeText').textContent = `${s.dayMin}°/${s.dayMax}°`;
+    document.getElementById('tempVal').textContent = `${s.temp}°`;
+    document.getElementById('condVal').textContent = s.label || '';
+    document.getElementById('feelsVal').textContent = `Feels like ${s.feelsLike}°C`;
+    document.getElementById('windVal').textContent = `${s.windMs}m/s ${s.windCompass || ''}`;
+    document.getElementById('cloudVal').textContent = `SKY ${s.cloudCover}%`;
+    document.getElementById('humVal').textContent = `RH ${s.humidity}%`;
+
+    const clockBox = document.querySelector('.hud-clock');
+    if (!s.isDay) clockBox.classList.add('night');
+    document.getElementById('clockVal').textContent = `${s.isDay ? '☀' : '☾'} ${s.localTime || ''}`;
+    document.getElementById('sunVal').textContent = `${s.isDay ? 'DAY' : 'NIGHT'} · ↑${s.sunrise} ↓${s.sunset}`;
+
+    const upcoming = Array.isArray(d.upcoming) ? d.upcoming : [];
+    const strip = document.getElementById('forecastStrip');
+    strip.innerHTML = upcoming
+      .map((u) => `<span class="f-item"><span class="f-hr">${u.hour}</span><span class="f-t">${u.temp}°</span>${u.precipProb >= 30 ? `<span>(${u.precipProb}%)</span>` : ''}</span>`)
+      .join('');
+
+    const dev = ctx.device || {};
+    const battStr = dev.batteryPct ? `BATT ${dev.batteryPct}%` : '3D VOXEL';
+    const srcTag = s.isOverride ? 'DEMO OVERRIDE' : s.offline ? 'CACHED' : 'OPEN-METEO LIVE';
+    document.getElementById('statusRight').textContent = `${srcTag} · ${battStr}`;
+
+    // Render 3D Three.js Voxel Forest Diorama
+    const canvas = document.getElementById('viewport');
+    renderVoxelForest(canvas, s);
+
+    if (window.INKDECK && window.INKDECK.ready) {
+      window.INKDECK.ready();
+    }
+  </script>
+</body>
+</html>

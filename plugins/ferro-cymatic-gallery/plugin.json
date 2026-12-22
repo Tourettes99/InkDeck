@@ -1,0 +1,109 @@
+{
+  "id": "ferro-cymatic-gallery",
+  "name": "Ferro-Cymatic Gallery",
+  "description": "Explore five families of procedural art shaped by waves, magnetic fields and fractures.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "floyd-4gray",
+  "threshold": 144,
+  "contrast": 1.12,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 20000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "family": {
+      "type": "select",
+      "label": "Series",
+      "options": [
+        {
+          "value": "random",
+          "label": "Mix all five series"
+        },
+        {
+          "value": "chladni-monolith",
+          "label": "Chladni Monolith (standing waves)"
+        },
+        {
+          "value": "dipole-abyss",
+          "label": "Dipole Abyss (magnetic vortices)"
+        },
+        {
+          "value": "tectonic-kintsugi",
+          "label": "Tectonic Kintsugi (glowing fractures)"
+        },
+        {
+          "value": "cymatic-helix",
+          "label": "Cymatic Helix (spiral resonance)"
+        },
+        {
+          "value": "liquid-brutalism",
+          "label": "Liquid Brutalism (shear waves)"
+        }
+      ],
+      "help": "Rotate through all five series or choose one."
+    },
+    "showOverlay": {
+      "type": "boolean",
+      "label": "Show seed",
+      "help": "Turn off for edge-to-edge artwork."
+    },
+    "engravingIntensity": {
+      "type": "select",
+      "label": "Shadow engraving",
+      "options": [
+        {
+          "value": "subtle",
+          "label": "Fine"
+        },
+        {
+          "value": "bold",
+          "label": "Bold"
+        },
+        {
+          "value": "off",
+          "label": "Off"
+        }
+      ]
+    },
+    "cacheMinutes": {
+      "type": "number",
+      "label": "New artwork every (minutes)",
+      "min": 5,
+      "max": 1440,
+      "step": 5,
+      "help": "Defaults to one hour."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Fixed seed (optional)",
+      "placeholder": "Leave blank for random art",
+      "help": "Enter a hex seed to revisit a piece."
+    }
+  },
+  "defaultConfig": {
+    "family": "random",
+    "showOverlay": true,
+    "engravingIntensity": "subtle",
+    "cacheMinutes": 60,
+    "seed": ""
+  },
+  "tags": [
+    "art",
+    "gallery",
+    "experimental",
+    "cpp",
+    "glsl",
+    "css",
+    "kintsugi",
+    "ferrofluid",
+    "2bit"
+  ]
+}

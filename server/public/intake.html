@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Daily Counters — InkDeck</title>
+  <style>
+    :root {
+      --bg: #f3f2ed;
+      --card: #ffffff;
+      --ink: #121211;
+      --muted: #666560;
+      --border: #d4d2c9;
+      --danger: #b52424;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px 14px 36px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 13px; }
+    header {
+      background: var(--ink);
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .sub-date { font-size: 12px; opacity: 0.76; margin-top: 2px; }
+    .head-right { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      background: #fff;
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 13px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .tool-btn {
+      border: 2px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tool-btn.active { background: var(--ink); color: #fff; }
+    .reset-btn {
+      border: 1.5px solid var(--border);
+      background: #faf9f5;
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .grid-boxes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .sq-card {
+      background: var(--card);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 14px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 7px;
+      position: relative;
+    }
+    .sq-title {
+      font-size: 13.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      line-height: 1.2;
+      word-break: break-word;
+      width: 100%;
+    }
+    .sq-edit-row {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sq-name-input {
+      width: 100%;
+      padding: 7px 9px;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+      background: #faf9f5;
+      color: var(--ink);
+    }
+    .sq-edit-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
+    .btn-save-name {
+      border: 2px solid var(--ink);
+      background: var(--ink);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-del-box {
+      border: 2px solid var(--danger);
+      background: #fff;
+      color: var(--danger);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-del-box:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .sq-count {
+      font-family: Consolas, "SF Mono", monospace;
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1;
+      margin: 2px 0;
+    }
+    .sq-last {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+      min-height: 15px;
+    }
+    .sq-btns {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 7px;
+      margin-top: 2px;
+    }
+    .btn-minus, .btn-plus {
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      font-weight: 900;
+      cursor: pointer;
+      padding: 11px 0;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .btn-minus { background: #f3f2ed; color: var(--ink); }
+    .btn-plus { background: var(--ink); color: #fff; }
+    .btn-plus:active, .btn-minus:active { transform: scale(0.96); }
+
+    .add-box-form {
+      background: var(--card);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .add-box-form input {
+      padding: 10px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-size: 14.5px;
+      font-weight: 600;
+      background: #faf9f5;
+      color: var(--ink);
+    }
+    .add-box-form input:focus { outline: none; border-color: var(--ink); background: #fff; }
+    .add-box-form button {
+      border: none;
+      background: var(--ink);
+      color: #fff;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .status-bar {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #166534;
+      min-height: 18px;
+      padding: 0 2px;
+    }
+    .log-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .log-card h2 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .log-list { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; }
+    .log-row { display: flex; justify-content: space-between; border-bottom: 1px solid #ecebe6; padding-bottom: 4px; }
+    .log-row:last-child { border-bottom: none; padding-bottom: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Daily Counters</h1>
+        <div class="sub-date" id="todayDate">Today</div>
+      </div>
+      <div class="head-right">
+        <div class="pill" id="totalPill">0 total</div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" class="tool-btn" id="btnEditMode">Edit counters</button>
+      <button type="button" class="reset-btn" id="btnReset">Reset today</button>
+    </div>
+
+    <div class="grid-boxes" id="boxesGrid"></div>
+
+    <form class="add-box-form" id="addBoxForm">
+      <input id="inpNewBox" type="text" maxlength="28" placeholder="New counter (walks, water, exercise...)" required />
+      <button type="submit">+ Add</button>
+    </form>
+
+    <div class="status-bar" id="statusText">Tap +1 to update the display.</div>
+
+    <section class="log-card">
+      <h2>Recent activity</h2>
+      <div class="log-list" id="logList"><span style="color:#666">No entries yet today.</span></div>
+    </section>
+  </div>
+
+  <script>
+    let editMode = false;
+    let currentSummary = null;
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('statusText');
+      el.style.color = isError ? '#b52424' : '#166534';
+      el.textContent = msg;
+    }
+
+    function renderGrid(summary) {
+      currentSummary = summary;
+      document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-GB', {
+        weekday: 'long', day: 'numeric', month: 'long',
+      });
+      document.getElementById('totalPill').textContent = `${summary.totalAll} total`;
+
+      const editBtn = document.getElementById('btnEditMode');
+      editBtn.classList.toggle('active', editMode);
+      editBtn.textContent = editMode ? 'Done' : 'Edit counters';
+
+      const boxes = summary.boxes || [];
+      const grid = document.getElementById('boxesGrid');
+      grid.innerHTML = boxes.map((b) => {
+        if (editMode) {
+          return `
+            <div class="sq-card" data-box-id="${esc(b.id)}">
+              <div class="sq-edit-row">
+                <input class="sq-name-input" type="text" maxlength="28" value="${esc(b.name)}" data-rename-input="${esc(b.id)}" />
+                <div class="sq-edit-actions">
+                  <button type="button" class="btn-save-name" data-save-id="${esc(b.id)}">Save name</button>
+                  <button type="button" class="btn-del-box" data-del-id="${esc(b.id)}" ${boxes.length <= 1 ? 'disabled' : ''}>Remove</button>
+                </div>
+              </div>
+              <div class="sq-count">${b.count}</div>
+              <div class="sq-last">${b.lastAt ? `Last at ${esc(b.lastAt)}` : 'No entries yet'}</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="sq-card">
+            <div class="sq-title">${esc(b.name)}</div>
+            <div class="sq-count">${b.count}</div>
+            <div class="sq-last">${b.lastAt ? `Last at ${esc(b.lastAt)}` : 'No entries yet'}</div>
+            <div class="sq-btns">
+              <button type="button" class="btn-minus" data-key="${esc(b.id)}" data-delta="-1" ${b.count <= 0 ? 'disabled style="opacity:0.35"' : ''}>&minus;1</button>
+              <button type="button" class="btn-plus" data-key="${esc(b.id)}" data-delta="1">+1</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (editMode) {
+        for (const btn of grid.querySelectorAll('[data-save-id]')) {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.saveId;
+            const inp = grid.querySelector(`[data-rename-input="${CSS.escape(id)}"]`);
+            if (inp) renameBox(id, inp.value);
+          });
+        }
+        for (const inp of grid.querySelectorAll('[data-rename-input]')) {
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              renameBox(inp.dataset.renameInput, inp.value);
+            }
+          });
+        }
+        for (const btn of grid.querySelectorAll('[data-del-id]')) {
+          btn.addEventListener('click', () => deleteBox(btn.dataset.delId));
+        }
+      } else {
+        for (const btn of grid.querySelectorAll('button[data-key]')) {
+          btn.addEventListener('click', () => bump(btn.dataset.key, Number(btn.dataset.delta)));
+        }
+      }
+
+      const logEl = document.getElementById('logList');
+      const recent = summary.recentLog || [];
+      if (!recent.length) {
+        logEl.innerHTML = '<span style="color:#666">No entries yet today.</span>';
+      } else {
+        logEl.innerHTML = recent.slice(0, 8).map((r) => `
+          <div class="log-row">
+            <span>+1 ${esc(r.name || r.key)}</span>
+            <span style="font-family:Consolas,monospace;color:#666">${esc(r.time)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function load() {
+      const res = await fetch('/api/intake');
+      const data = await res.json();
+      if (data.ok) renderGrid(data.summary);
+    }
+
+    async function bump(key, delta) {
+      setStatus('Saving and updating the display...');
+      try {
+        const res = await fetch('/api/intake/bump', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, delta }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        renderGrid(data.summary);
+        const box = (data.summary.boxes || []).find((x) => x.id === key);
+        setStatus(`${delta > 0 ? '+1' : '-1'} ${box ? box.name : key} saved. Display updated.`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+      }
+    }
+
+    async function renameBox(id, name) {
+      const clean = String(name || '').trim();
+      if (!clean) return setStatus('Enter a name first', true);
+      setStatus('Saving name...');
+      try {
+        const res = await fetch(`/api/intake/boxes/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: clean }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        renderGrid(data.summary);
+        setStatus(`Renamed to "${data.box.name}"!`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+      }
+    }
+
+    async function deleteBox(id) {
+      const box = (currentSummary?.boxes || []).find((x) => x.id === id);
+      if (!confirm(`Remove counter "${box ? box.name : id}"?`)) return;
+      setStatus('Removing counter...');
+      try {
+        const res = await fetch(`/api/intake/boxes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        renderGrid(data.summary);
+        setStatus(`Removed "${data.removed.name}"!`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById('btnEditMode').addEventListener('click', () => {
+      editMode = !editMode;
+      if (currentSummary) renderGrid(currentSummary);
+    });
+
+    document.getElementById('addBoxForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('inpNewBox');
+      const name = inp.value.trim();
+      if (!name) return;
+      setStatus('Adding counter...');
+      try {
+        const res = await fetch('/api/intake/boxes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        inp.value = '';
+        renderGrid(data.summary);
+        setStatus(`Added "${data.box.name}"!`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+      }
+    });
+
+    document.getElementById('btnReset').addEventListener('click', async () => {
+      if (!confirm('Reset all counters for today?')) return;
+      const res = await fetch('/api/intake/reset', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        renderGrid(data.summary);
+        setStatus('Counters reset.');
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

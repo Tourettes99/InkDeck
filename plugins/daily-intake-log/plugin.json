@@ -1,0 +1,46 @@
+{
+  "id": "daily-intake-log",
+  "name": "Daily Counters",
+  "description": "Track meals, drinks or custom habits from your phone.",
+  "version": "1.1.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "threshold",
+  "threshold": 148,
+  "contrast": 1.1,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 15000,
+  "refreshSeconds": 300,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "auto"
+  },
+  "configSchema": {
+    "heading": {
+      "type": "text",
+      "label": "Heading",
+      "placeholder": "DAILY COUNTERS"
+    },
+    "customIntakeUrl": {
+      "type": "text",
+      "label": "Custom QR link",
+      "placeholder": "Leave blank for the LAN address",
+      "help": "Scan to add, rename, delete or update a counter."
+    }
+  },
+  "defaultConfig": {
+    "heading": "DAILY COUNTERS",
+    "customIntakeUrl": ""
+  },
+  "tags": [
+    "overblik",
+    "dagsrytme",
+    "vaner",
+    "qr",
+    "tracker",
+    "1bit"
+  ]
+}

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Christmas Photo (Liquid Glass)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 800px;
+      height: 480px;
+      overflow: hidden;
+      background: #08080a;
+      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #glCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 1;
+    }
+    .seed-pill {
+      position: absolute;
+      top: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      z-index: 3;
+      pointer-events: none;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: #08080a;
+      border: 1.5px solid #ffffff;
+      border-radius: 999px;
+      padding: 3px 13px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 3px 10px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .seed-pill .sep {
+      display: inline-block;
+      width: 1px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.75);
+    }
+    .seed-pill.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas" width="800" height="480"></canvas>
+  <div class="seed-pill" id="seedPill">
+    <span id="pillLeft">MERRY CHRISTMAS</span>
+    <span class="sep"></span>
+    <span id="pillRight">FAMILY</span>
+  </div>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+
+      const pill = document.getElementById('seedPill');
+      if (cfg.showPill === false) {
+        pill.classList.add('hidden');
+      } else {
+        document.getElementById('pillLeft').textContent = String(cfg.pillLeft || 'MERRY CHRISTMAS').toUpperCase();
+        document.getElementById('pillRight').textContent = String(cfg.pillRight || 'FAMILY').toUpperCase();
+      }
+
+      const glCanvas = document.getElementById('glCanvas');
+      const gl =
+        glCanvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false }) ||
+        glCanvas.getContext('experimental-webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false });
+
+      function finish() {
+        if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+      }
+
+      function renderScene(img) {
+        if (!gl) return finish();
+
+        // Compose crisp 1600x960 base canvas:
+        //  - Ambient full-bleed copy behind the wings
+        //  - Sharp un-cropped square portrait centered cleanly inside the Liquid Glass bezel
+        const cropMode = String(cfg.cropMode || 'contain');
+        const c = document.createElement('canvas');
+        c.width = 1600;
+        c.height = 960;
+        const g = c.getContext('2d');
+
+        // Soft ambient cover fill for the entire 1600x960 canvas (blurred in GLSL outside portrait!)
+        const bgScale = Math.max(1600 / img.width, 960 / img.height);
+        const bw = img.width * bgScale;
+        const bh = img.height * bgScale;
+        g.drawImage(img, (1600 - bw) / 2, (960 - bh) / 2, bw, bh);
+
+        let innerHalfX = 0.456;
+        let innerHalfY = 0.418;
+        if (cropMode === 'contain') {
+          const targetH = 816;
+          const targetW = Math.round(targetH * (img.width / img.height));
+          const px = Math.round((1600 - targetW) / 2);
+          const py = 86; // slight downward shift matching top pill margin
+          // Sharp portrait texture kept inside exact centered bounds
+          g.save();
+          g.beginPath();
+          g.roundRect(px, py, targetW, targetH, 26);
+          g.clip();
+          g.drawImage(img, px, py, targetW, targetH);
+          g.restore();
+
+          // Align the GLSL Liquid Glass aperture seamlessly around the full un-cropped photo!
+          innerHalfX = (targetW / 1600) * 0.5;
+          innerHalfY = (targetH / 960) * 0.5;
+        }
+
+        const VERT = `
+          attribute vec2 aPos;
+          varying vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.0, 1.0);
+          }
+        `;
+
+        const FRAG = `
+          precision highp float;
+          varying vec2 vUv;
+
+          uniform sampler2D uPhoto;
+          uniform vec2 uResolution;
+          uniform vec2 uInnerHalf;
+
+          const float PI = 3.14159265359;
+          const float GOLDEN_ANGLE = 2.399963229728653;
+
+          float evalLum(vec2 uv) {
+            vec3 rgb = texture2D(uPhoto, clamp(uv, 0.001, 0.999)).rgb;
+            return dot(rgb, vec3(0.299, 0.587, 0.114));
+          }
+
+          float sdRoundedBox(vec2 p, vec2 halfSize, float radius) {
+            vec2 q = abs(p) - halfSize + radius;
+            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+          }
+
+          void main() {
+            vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+            float aspect = uResolution.x / uResolution.y;
+
+            vec2 centerShift = vec2(0.0, 0.016);
+            vec2 p = (uv - 0.5 - centerShift) * vec2(aspect, 1.0);
+            vec2 innerHalf = vec2(aspect * uInnerHalf.x, uInnerHalf.y);
+            float cornerR = 0.056;
+            float d = sdRoundedBox(p, innerHalf, cornerR);
+
+            // Gentle portrait tone curve so skin tones look warm, bright & natural on 4-gray e-paper!
+            float sharp = evalLum(uv);
+            sharp = pow(clamp(sharp, 0.0, 1.0), 0.94);
+            sharp = clamp((sharp - 0.48) * 1.12 + 0.50, 0.0, 1.0);
+
+            if (d < -0.014) {
+              gl_FragColor = vec4(vec3(sharp), 1.0);
+              return;
+            }
+
+            float glassDepth = clamp((d + 0.010) / 0.16, 0.0, 1.0);
+
+            vec2 eps = vec2(0.004, 0.0);
+            vec2 gradD = normalize(vec2(
+              sdRoundedBox(p + eps.xy, innerHalf, cornerR) - sdRoundedBox(p - eps.xy, innerHalf, cornerR),
+              sdRoundedBox(p + eps.yx, innerHalf, cornerR) - sdRoundedBox(p - eps.yx, innerHalf, cornerR)
+            ));
+
+            float bendCurve = sin(glassDepth * PI);
+            float refractAmt = 0.022 * bendCurve + 0.010 * glassDepth;
+            vec2 refrUv = uv - gradD * vec2(refractAmt / aspect, refractAmt);
+
+            // Identical 24-tap golden-angle spiral smoked Liquid Glass blur!
+            float blurRadius = mix(0.010, 0.052, pow(glassDepth, 0.65));
+            float blurred = 0.0;
+            float weightSum = 0.0;
+            for (int i = 0; i < 24; i++) {
+              float fi = float(i);
+              float t = (fi + 0.5) / 24.0;
+              float r = sqrt(t) * blurRadius;
+              float ang = fi * GOLDEN_ANGLE;
+              vec2 off = vec2(cos(ang) / aspect, sin(ang)) * r;
+              float w = exp(-t * 1.25);
+              blurred += evalLum(refrUv + off) * w;
+              weightSum += w;
+            }
+            blurred /= weightSum;
+
+            // Deep Smoked Obsidian Liquid Glass surrounding the sharp portrait
+            float smokeFade = smoothstep(0.0, 0.85, glassDepth);
+            float glassLum = mix(blurred * 0.72, blurred * 0.30 + 0.03, smokeFade);
+
+            vec2 lKey = normalize(vec2(-0.62, -0.78));
+            vec2 lRim = normalize(vec2(0.62, 0.78));
+            float catchKey = pow(max(0.0, dot(-gradD, lKey)), 2.4);
+            float catchRim = pow(max(0.0, dot(-gradD, lRim)), 3.0);
+
+            float diagSheen = pow(max(0.0, 1.0 - abs((uv.x * 0.75 + uv.y * 0.65) - 0.36) * 2.1), 2.5);
+            glassLum += diagSheen * 0.12 * (1.0 - smokeFade * 0.5);
+
+            // Exact same 3-layer sculptural glass bevel as Ferro-Cymatic & Op-Stripe!
+            float innerRecess = exp(-pow((d + 0.005) / 0.011, 2.0)) * 0.30;
+            float crispLip = exp(-pow((d - 0.003) / 0.0045, 2.0));
+            float outerGloss = exp(-pow((d - 0.024) / 0.015, 2.0));
+
+            float frameBlend = smoothstep(-0.014, 0.020, d);
+            float finalLum = mix(sharp, glassLum, frameBlend);
+
+            finalLum -= innerRecess * (1.0 - 0.65 * catchKey);
+            finalLum += crispLip * (0.28 + 0.70 * catchKey + 0.42 * catchRim);
+            finalLum += outerGloss * (0.04 + 0.22 * catchKey + 0.14 * catchRim);
+
+            vec2 edge = (uv - 0.5) * 2.0;
+            finalLum *= (1.0 - 0.22 * smoothstep(0.65, 1.5, dot(edge, edge)));
+
+            gl_FragColor = vec4(vec3(clamp(finalLum, 0.0, 1.0)), 1.0);
+          }
+        `;
+
+        function compile(type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            console.error('GLSL error:', gl.getShaderInfoLog(sh));
+          }
+          return sh;
+        }
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+
+        gl.viewport(0, 0, 800, 480);
+        gl.uniform1i(gl.getUniformLocation(prog, 'uPhoto'), 0);
+        gl.uniform2f(gl.getUniformLocation(prog, 'uResolution'), 800.0, 480.0);
+        gl.uniform2f(gl.getUniformLocation(prog, 'uInnerHalf'), innerHalfX, innerHalfY);
+
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.finish();
+        finish();
+      }
+
+      if (d.photoDataUrl) {
+        const img = new Image();
+        img.onload = () => renderScene(img);
+        img.onerror = finish;
+        img.src = d.photoDataUrl;
+      } else {
+        finish();
+      }
+    })();
+  </script>
+</body>
+</html>

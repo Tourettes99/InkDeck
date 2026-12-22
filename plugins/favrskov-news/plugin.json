@@ -1,0 +1,57 @@
+{
+  "id": "favrskov-news",
+  "name": "Din Avis Favrskov",
+  "description": "Three headlines from Din Avis Favrskov. Articles appear in the original Danish.",
+  "version": "1.1.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "bayer",
+  "threshold": 144,
+  "contrast": 1.05,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "sourceUrl": {
+      "type": "text",
+      "label": "News URL",
+      "placeholder": "https://dinavis.dk/favrskov/",
+      "help": "The source is checked hourly by default."
+    },
+    "editionTitle": {
+      "type": "text",
+      "label": "Masthead",
+      "placeholder": "DIN AVIS · FAVRSKOV"
+    },
+    "cacheMinutes": {
+      "type": "number",
+      "label": "Refresh every (minutes)",
+      "min": 10,
+      "max": 360,
+      "step": 5,
+      "help": "Defaults to one hour."
+    },
+    "showSummary": {
+      "type": "boolean",
+      "label": "Show summaries"
+    }
+  },
+  "defaultConfig": {
+    "sourceUrl": "https://dinavis.dk/favrskov/",
+    "editionTitle": "DIN AVIS · FAVRSKOV",
+    "cacheMinutes": 60,
+    "showSummary": true
+  },
+  "tags": [
+    "news",
+    "favrskov",
+    "1bit",
+    "layered",
+    "editorial"
+  ]
+}

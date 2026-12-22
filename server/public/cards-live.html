@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Acrylic Weather Cards — Live E-Paper Image</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #10131a;
+      color: #f3f5fa;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 14px;
+    }
+    .bar {
+      width: 100%;
+      max-width: 824px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 900; }
+    .meta { font-size: 12.5px; color: #9aa6be; font-weight: 600; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    a.btn, button.btn {
+      background: #1d2433;
+      color: #f3f5fa;
+      border: 1px solid #33405c;
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    a.btn.primary { background: #f5c95c; color: #14120c; border-color: #f5c95c; }
+    .frame-bezel {
+      background: #eceae2;
+      padding: 12px;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      border: 2px solid #2b3447;
+      max-width: 100%;
+    }
+    img#liveImg {
+      display: block;
+      width: 800px;
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div>
+      <h1>Acrylic Weather Cards — Live TRMNL E-Paper Preview</h1>
+      <div class="meta" id="metaLine">Refreshing every three seconds...</div>
+    </div>
+    <div class="btns">
+      <button type="button" class="btn" id="btnPrev">← Previous page</button>
+      <button type="button" class="btn" id="btnNext">Next page →</button>
+      <a class="btn primary" href="/cards">View in color (/cards)</a>
+      <a class="btn" href="/">InkDeck Studio</a>
+    </div>
+  </div>
+
+  <div class="frame-bezel">
+    <img id="liveImg" src="/api/plugins/acrylic-weather-cards/preview.png" alt="Acrylic Weather Cards live e-paper image" />
+  </div>
+
+  <script>
+    const img = document.getElementById('liveImg');
+    const meta = document.getElementById('metaLine');
+    let lastHash = '';
+
+    async function tick(force = false) {
+      try {
+        const res = await fetch('/api/cards', { cache: 'no-store' });
+        const data = await res.json();
+        if (data.ok && data.summary) {
+          const s = data.summary;
+          const sig = `${s.totalCards}|${s.galleryPage}|${s.openedToday}|${s.packCount}`;
+          if (force || sig !== lastHash) {
+            lastHash = sig;
+            img.src = `/api/plugins/acrylic-weather-cards/preview.png?t=${Date.now()}`;
+          }
+          const status = s.openedToday ? 'Pack opened' : 'Ready to scan';
+          meta.textContent = `Live · ${s.totalCards} cards (${s.packCount} packs) · Page ${s.galleryPage + 1}/${s.totalPages} · ${status} · Checked ${new Date().toTimeString().slice(0, 8)}`;
+        }
+      } catch {
+        img.src = `/api/plugins/acrylic-weather-cards/preview.png?t=${Date.now()}`;
+      }
+    }
+
+    async function flip(step) {
+      await fetch('/api/cards/page', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step }),
+      });
+      await tick(true);
+    }
+
+    document.getElementById('btnPrev').addEventListener('click', () => flip(-1));
+    document.getElementById('btnNext').addEventListener('click', () => flip(1));
+
+    tick(true);
+    setInterval(() => tick(false), 3000);
+  </script>
+</body>
+</html>

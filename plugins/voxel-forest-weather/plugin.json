@@ -1,0 +1,113 @@
+{
+  "id": "voxel-forest-weather",
+  "name": "Voxel Forest Weather",
+  "description": "A Three.js woodland scene that reflects current Open-Meteo conditions.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "atkinson",
+  "threshold": 128,
+  "contrast": 1.08,
+  "gamma": 1.18,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 20000,
+  "refreshSeconds": 300,
+  "antiBurnIn": {
+    "maxFastRefreshes": 3,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "city": {
+      "type": "city",
+      "label": "City",
+      "placeholder": "Copenhagen, London, Paris…",
+      "help": "Select Find city to fill in coordinates and time zone."
+    },
+    "latitude": {
+      "type": "number",
+      "label": "Latitude",
+      "step": 0.0001,
+      "min": -90,
+      "max": 90
+    },
+    "longitude": {
+      "type": "number",
+      "label": "Longitude",
+      "step": 0.0001,
+      "min": -180,
+      "max": 180
+    },
+    "timezone": {
+      "type": "text",
+      "label": "Time zone",
+      "placeholder": "Europe/Copenhagen"
+    },
+    "weatherOverride": {
+      "type": "select",
+      "label": "Weather mode",
+      "help": "Use live conditions or preview a weather effect.",
+      "options": [
+        {
+          "value": "",
+          "label": "Live from Open-Meteo"
+        },
+        {
+          "value": "clear",
+          "label": "Sunny"
+        },
+        {
+          "value": "clear-night",
+          "label": "Clear night"
+        },
+        {
+          "value": "partly-cloudy",
+          "label": "Partly cloudy"
+        },
+        {
+          "value": "overcast",
+          "label": "Overcast"
+        },
+        {
+          "value": "fog",
+          "label": "Fog"
+        },
+        {
+          "value": "rain",
+          "label": "Rain"
+        },
+        {
+          "value": "heavy-rain",
+          "label": "Heavy rain"
+        },
+        {
+          "value": "snow",
+          "label": "Snow and frost"
+        },
+        {
+          "value": "blizzard",
+          "label": "Blizzard"
+        },
+        {
+          "value": "thunderstorm",
+          "label": "Thunderstorm"
+        }
+      ]
+    }
+  },
+  "defaultConfig": {
+    "city": "Copenhagen",
+    "latitude": 55.6761,
+    "longitude": 12.5683,
+    "timezone": "Europe/Copenhagen",
+    "weatherOverride": ""
+  },
+  "tags": [
+    "3d",
+    "threejs",
+    "voxel",
+    "weather",
+    "open-meteo",
+    "live"
+  ]
+}

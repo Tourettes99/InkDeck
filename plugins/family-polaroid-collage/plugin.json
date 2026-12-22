@@ -1,0 +1,132 @@
+{
+  "id": "family-polaroid-collage",
+  "name": "Family Polaroid Collage",
+  "description": "Rotate the featured photo in a collage of nine snapshots.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "floyd-4gray",
+  "threshold": 144,
+  "contrast": 1.08,
+  "gamma": 1.04,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 20000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "previewFocus": {
+      "type": "select",
+      "label": "Featured photo",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Rotate daily"
+        },
+        {
+          "value": "photo1.jpg",
+          "label": "Photo 1"
+        },
+        {
+          "value": "photo2.jpg",
+          "label": "Photo 2"
+        },
+        {
+          "value": "photo3.jpg",
+          "label": "Photo 3"
+        },
+        {
+          "value": "photo4.jpg",
+          "label": "Photo 4"
+        },
+        {
+          "value": "photo5.jpg",
+          "label": "Photo 5"
+        },
+        {
+          "value": "photo6.jpg",
+          "label": "Photo 6"
+        },
+        {
+          "value": "photo7.jpg",
+          "label": "Photo 7"
+        },
+        {
+          "value": "photo8.jpg",
+          "label": "Photo 8"
+        },
+        {
+          "value": "photo9.jpg",
+          "label": "Photo 9"
+        }
+      ]
+    },
+    "name_1": {
+      "type": "text",
+      "label": "Caption for photo1.jpg"
+    },
+    "name_2": {
+      "type": "text",
+      "label": "Caption for photo2.jpg"
+    },
+    "name_3": {
+      "type": "text",
+      "label": "Caption for photo3.jpg"
+    },
+    "name_4": {
+      "type": "text",
+      "label": "Caption for photo4.jpg"
+    },
+    "name_5": {
+      "type": "text",
+      "label": "Caption for photo5.jpg"
+    },
+    "name_6": {
+      "type": "text",
+      "label": "Caption for photo6.jpg"
+    },
+    "name_7": {
+      "type": "text",
+      "label": "Caption for photo7.jpg"
+    },
+    "name_8": {
+      "type": "text",
+      "label": "Caption for photo8.jpg"
+    },
+    "name_9": {
+      "type": "text",
+      "label": "Caption for photo9.jpg"
+    },
+    "showPill": {
+      "type": "boolean",
+      "label": "Show caption"
+    }
+  },
+  "defaultConfig": {
+    "previewFocus": "auto",
+    "showPill": true,
+    "name_1": "",
+    "name_2": "",
+    "name_3": "",
+    "name_4": "",
+    "name_5": "",
+    "name_6": "",
+    "name_7": "",
+    "name_8": "",
+    "name_9": ""
+  },
+  "tags": [
+    "art",
+    "family",
+    "collage",
+    "polaroid",
+    "daily",
+    "liquid-glass",
+    "glsl",
+    "2bit"
+  ]
+}

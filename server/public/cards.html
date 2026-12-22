@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Acrylic Weather Cards — InkDeck Games</title>
+  <style>
+    :root {
+      --bg: #0c0f16;
+      --surface: #151a24;
+      --surface-2: #1c2331;
+      --ink: #f4f6fb;
+      --muted: #98a4bc;
+      --border: #2a3448;
+      --gold: #f5c95c;
+      --cyan: #38d9e8;
+      --violet: #b06cff;
+      --danger: #f05a5a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top center, #182135 0%, var(--bg) 56%);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 14px 12px 48px;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+    header {
+      background: rgba(21, 26, 36, 0.92);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(8px);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .sub-world {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    .stats-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pill.gold { border-color: rgba(245, 201, 92, 0.6); color: var(--gold); }
+
+    /* BOOSTER PACK HERO SECTION */
+    .pack-hero {
+      background: linear-gradient(145deg, #171e2f 0%, #101522 100%);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .pack-foil {
+      width: 224px;
+      height: 144px;
+      border-radius: 16px;
+      position: relative;
+      background: linear-gradient(135deg, #111827 0%, #243b6b 28%, #10b981 55%, #8b5cf6 78%, #f59e0b 100%);
+      padding: 3px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 28px rgba(56, 217, 232, 0.18);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .pack-foil:hover { transform: translateY(-2px) scale(1.02); }
+    .pack-foil:active { transform: scale(0.97); }
+    .pack-foil-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 13px;
+      background: radial-gradient(circle at 30% 20%, rgba(56, 217, 232, 0.22), rgba(11, 16, 28, 0.92) 70%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .pack-foil-inner::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+      animation: sweep 3.2s infinite linear;
+      pointer-events: none;
+    }
+    @keyframes sweep {
+      0% { transform: translateX(-60%); }
+      100% { transform: translateX(60%); }
+    }
+    .pack-kicker {
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .pack-title {
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+    .pack-sub {
+      font-size: 11.5px;
+      color: #c5d1ea;
+      font-weight: 600;
+    }
+
+    .btn-open-pack {
+      background: linear-gradient(135deg, #f5c95c, #f29d38);
+      color: #14120c;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 26px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(245, 201, 92, 0.28);
+    }
+    .btn-open-pack:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .tomorrow-box {
+      border: 2px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 14px;
+      padding: 14px 18px;
+      max-width: 480px;
+      width: 100%;
+    }
+    .tomorrow-box h2 {
+      margin: 0 0 5px;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+    .tomorrow-box p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .epaper-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .ctrl-btn {
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ctrl-btn:active { transform: scale(0.96); }
+
+    .status-msg {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+      min-height: 18px;
+    }
+    .status-msg.err { color: var(--danger); }
+
+    /* CONTINENT ATLAS BAR */
+    .atlas-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .chip.active {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #0c0f16;
+    }
+
+    /* SECTION HEADINGS */
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0 2px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .sec-head span {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    /* POKEMON-STYLE FULL-COLOR CARD GRID */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 14px;
+    }
+    @media (min-width: 680px) {
+      .cards-grid {
+        grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+      }
+    }
+
+    .card-shell {
+      border-radius: 14px;
+      padding: 5px;
+      background: linear-gradient(145deg, #e5e8f0, #cfd5e3);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: cardPop 0.45s ease both;
+      position: relative;
+    }
+    .card-shell:hover { transform: translateY(-4px); }
+    @keyframes cardPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* DISTINCTIVE FULL-COLOR RARITY FRAMES */
+    .card-shell.tier-unusual {
+      background: linear-gradient(135deg, #c6d4e8 0%, #f4f8ff 45%, #84a5cf 100%);
+      box-shadow: 0 10px 26px rgba(105, 165, 255, 0.28);
+    }
+    .card-shell.tier-phenomenon {
+      background: linear-gradient(135deg, #42e8e0 0%, #8c52ff 38%, #ff4d94 72%, #ffd166 100%);
+      box-shadow: 0 12px 30px rgba(140, 82, 255, 0.42);
+    }
+    .card-shell.tier-record {
+      background: linear-gradient(135deg, #ffe082 0%, #f59e0b 25%, #ff3d77 52%, #00e5ff 78%, #ffe57f 100%);
+      background-size: 220% 220%;
+      animation: cardPop 0.45s ease both, holoShift 4.5s ease infinite;
+      box-shadow: 0 14px 36px rgba(245, 201, 92, 0.48);
+    }
+    @keyframes holoShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .card-body {
+      background: #f9f8f4;
+      color: #111319;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border: 1.5px solid rgba(0, 0, 0, 0.22);
+    }
+    .card-shell.tier-phenomenon .card-body {
+      background: #131624;
+      color: #f4f6fc;
+    }
+    .card-shell.tier-record .card-body {
+      background: #121017;
+      color: #fdf9ee;
+    }
+
+    .c-head {
+      padding: 7px 9px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1.5px solid rgba(128, 128, 128, 0.22);
+    }
+    .c-city-wrap { min-width: 0; flex: 1; }
+    .c-city {
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
+    }
+    .c-country {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.72;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .c-temp-wrap { text-align: right; flex-shrink: 0; }
+    .c-temp {
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .c-stars {
+      font-size: 9.5px;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+    .card-shell.tier-record .c-stars { color: var(--gold); }
+    .card-shell.tier-phenomenon .c-stars { color: var(--cyan); }
+    .card-shell.tier-unusual .c-stars { color: #2b6cb0; }
+
+    /* TOP HALF: FULL-COLOR ACRYLIC PAINT POURING ART */
+    .c-art {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 200 / 156;
+      background: #0d1018;
+      overflow: hidden;
+      border-bottom: 2px solid rgba(0, 0, 0, 0.28);
+    }
+    .c-art canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .c-badge {
+      position: absolute;
+      left: 6px;
+      bottom: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      backdrop-filter: blur(6px);
+    }
+    .c-badge.tier-unusual { background: rgba(23, 55, 108, 0.88); color: #e6f2ff; border: 1px solid #90cdf4; }
+    .c-badge.tier-phenomenon { background: rgba(102, 34, 204, 0.90); color: #ffffff; border: 1px solid #5eead4; }
+    .c-badge.tier-record { background: linear-gradient(90deg, #f5c95c, #ff6b6b); color: #120c06; border: 1px solid #fff6d6; }
+
+    /* BOTTOM HALF: STRUCTURED WEATHER DATA BOX */
+    .c-wbox {
+      padding: 8px 9px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .c-cond-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 5px;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+      padding-bottom: 4px;
+    }
+    .c-cond {
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .c-delta {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(128, 128, 128, 0.16);
+      white-space: nowrap;
+    }
+    .card-shell.tier-record .c-delta { background: rgba(245, 201, 92, 0.22); color: var(--gold); }
+    .card-shell.tier-phenomenon .c-delta { background: rgba(56, 217, 232, 0.2); color: var(--cyan); }
+
+    .c-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .c-metric {
+      border: 1px solid rgba(128, 128, 128, 0.24);
+      border-radius: 6px;
+      padding: 3px 5px;
+      background: rgba(128, 128, 128, 0.06);
+    }
+    .c-mlbl {
+      font-size: 8.5px;
+      font-weight: 800;
+      opacity: 0.68;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .c-mval {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .c-phenom {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.85;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .c-foot {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      font-family: Consolas, monospace;
+      font-size: 9px;
+      font-weight: 800;
+      opacity: 0.62;
+      border-top: 1px solid rgba(128, 128, 128, 0.2);
+      padding-top: 4px;
+    }
+
+    /* FULL-SCREEN INTERACTIVE CARD INSPECTOR MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 14, 0.86);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-inner {
+      max-width: 390px;
+      width: 100%;
+      max-height: 94vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-hint {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .modal-close {
+      align-self: flex-end;
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .detail-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #d6def0;
+    }
+    .detail-box strong { color: #ffffff; }
+    .palette-swatches {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .swatch {
+      width: 24px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Acrylic Weather Cards</h1>
+        <div class="sub-world" id="worldSub">Loading cities...</div>
+      </div>
+      <div class="stats-pills">
+        <span class="pill" id="pillTotal">0 cards</span>
+        <span class="pill" id="pillCountries">0 countries</span>
+        <span class="pill gold" id="pillSpecial">0 phenomena</span>
+      </div>
+    </header>
+
+    <section class="pack-hero" id="packHero"></section>
+
+    <div class="status-msg" id="statusMsg"></div>
+
+    <section id="newPackSection" style="display:none; flex-direction:column; gap:10px;">
+      <div class="sec-head">
+        <h2>✨ Today’s pack (5 cards)</h2>
+        <span id="newPackLabel"></span>
+      </div>
+      <div class="cards-grid" id="newPackGrid"></div>
+    </section>
+
+    <section class="atlas-card">
+      <div class="filter-row" id="rarityFilters"></div>
+      <div class="filter-row" id="contFilters"></div>
+    </section>
+
+    <section style="display:flex; flex-direction:column; gap:10px;">
+      <div class="sec-head">
+        <h2>Your collection</h2>
+        <span id="filteredCount">0 cards</span>
+      </div>
+      <div class="cards-grid" id="collectionGrid"></div>
+    </section>
+  </div>
+
+  <!-- INTERACTIVE 3D WET-RESIN INSPECTOR MODAL -->
+  <div class="modal-backdrop" id="inspectModal">
+    <div class="modal-inner">
+      <button type="button" class="modal-close" id="btnCloseModal">✕ Close</button>
+      <div id="inspectCardSlot"></div>
+      <div class="modal-hint">Swipe across the artwork to see the light move.</div>
+      <div class="detail-box" id="inspectDetails"></div>
+    </div>
+  </div>
+
+  <script src="/plugin-assets/acrylic-weather-cards/acrylicShader.js"></script>
+  <script>
+    let currentSummary = null;
+    let activeRarity = 'all';
+    let activeContinent = 'all';
+    let newlyOpenedIds = new Set();
+    const fieldCache = new Map(); // cardId -> Uint8Array (200x156x4 C++ fluid field)
+    let inspectState = null;
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setStatus(msg, isErr = false) {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.classList.toggle('err', isErr);
+    }
+
+    function fmtTemp(v) {
+      return `${Math.round(Number(v || 0))}°C`;
+    }
+
+    function fmtDelta(clim, rarity) {
+      if (clim && typeof clim.tempDelta === 'number') {
+        const d = clim.tempDelta;
+        return `${d >= 0 ? '+' : ''}${d.toFixed(1)}° norm`;
+      }
+      return rarity?.labelDa || 'Normal';
+    }
+
+    async function fetchFieldBytes(cardId) {
+      if (fieldCache.has(cardId)) return fieldCache.get(cardId);
+      const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/field`);
+      if (!res.ok) throw new Error('Could not load fluid field');
+      const buf = new Uint8Array(await res.arrayBuffer());
+      fieldCache.set(cardId, buf);
+      return buf;
+    }
+
+    function buildCardHtml(card, canvasId) {
+      const c = card.city || {};
+      const w = card.weather || {};
+      const r = card.rarity || { tier: 'normal', rank: 1, stars: 1, labelDa: 'NORMAL' };
+      const p = card.pour || {};
+      const tier = r.tier || 'normal';
+      const stars = '★'.repeat(Math.max(1, Math.min(4, Number(r.stars || 1))));
+      const badgeHtml =
+        tier !== 'normal'
+          ? `<span class="c-badge tier-${esc(tier)}">${tier === 'record' ? '✦ ' : ''}${esc(r.badgeText || r.labelDa)}</span>`
+          : '';
+      const phenomLine =
+        tier !== 'normal' && r.phenomenon
+          ? esc(r.phenomenon)
+          : `Daily ${fmtTemp(w.dailyMin)} / ${fmtTemp(w.dailyMax)} · Rain ${Number(w.dailyPrecip || 0).toFixed(1)} mm`;
+
+      return `
+        <article class="card-shell tier-${esc(tier)}" data-card-id="${esc(card.id)}">
+          <div class="card-body">
+            <div class="c-head">
+              <div class="c-city-wrap">
+                <div class="c-city">${esc(c.name)}</div>
+                <div class="c-country">${esc(c.country)} · ${esc(c.continentDa || c.continent)}</div>
+              </div>
+              <div class="c-temp-wrap">
+                <div class="c-temp">${fmtTemp(w.temp)}</div>
+                <div class="c-stars">${stars}</div>
+              </div>
+            </div>
+            <div class="c-art">
+              <canvas id="${esc(canvasId)}" width="400" height="312"></canvas>
+              ${badgeHtml}
+            </div>
+            <div class="c-wbox">
+              <div class="c-cond-row">
+                <span class="c-cond">${esc(w.conditionDa)}</span>
+                <span class="c-delta">${esc(fmtDelta(w.climatology, r))}</span>
+              </div>
+              <div class="c-metrics">
+                <div class="c-metric">
+                  <div class="c-mlbl">Feels like</div>
+                  <div class="c-mval">${fmtTemp(w.feelsLike)}</div>
+                </div>
+                <div class="c-metric">
+                  <div class="c-mlbl">Wind</div>
+                  <div class="c-mval">${Math.round(Number(w.windSpeed || 0))} ${esc(w.windCompass || '')}</div>
+                </div>
+                <div class="c-metric">
+                  <div class="c-mlbl">Humidity</div>
+                  <div class="c-mval">${Math.round(Number(w.humidity || 0))}%</div>
+                </div>
+                <div class="c-metric">
+                  <div class="c-mlbl">Pressure</div>
+                  <div class="c-mval">${Math.round(Number(w.pressure || 1013))} hPa</div>
+                </div>
+              </div>
+              <div class="c-phenom">${phenomLine}</div>
+              <div class="c-foot">
+                <span>#${String(card.serial || 0).padStart(4, '0')} · ${esc(p.technique || 'Acrylic')}</span>
+                <span>${esc(c.coordText || '')}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    async function hydrateCardsInContainer(container, cards, prefix) {
+      for (const card of cards) {
+        const canvas = document.getElementById(`${prefix}_${card.id}`);
+        if (!canvas) continue;
+        try {
+          const bytes = await fetchFieldBytes(card.id);
+          window.INKDECK_ACRYLIC.renderAcrylicToCanvas(canvas, bytes, card.pour || {}, {
+            monochrome: false,
+            rarityRank: Number(card.rarity?.rank || 1),
+          });
+        } catch (err) {
+          console.error('Render card failed:', card.id, err);
+        }
+      }
+      for (const el of container.querySelectorAll('.card-shell[data-card-id]')) {
+        el.addEventListener('click', () => {
+          const id = el.dataset.cardId;
+          const card = (currentSummary?.cards || []).find((c) => c.id === id);
+          if (card) openInspector(card);
+        });
+      }
+    }
+
+    function timeUntilMidnightDk() {
+      const now = new Date();
+      const fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Copenhagen',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      });
+      const parts = {};
+      for (const p of fmt.formatToParts(now)) parts[p.type] = Number(p.value);
+      const minsLeft = Math.max(1, 24 * 60 - (parts.hour * 60 + parts.minute));
+      const h = Math.floor(minsLeft / 60);
+      const m = minsLeft % 60;
+      return `${h} h ${m} min`;
+    }
+
+    function renderHero(summary) {
+      const hero = document.getElementById('packHero');
+      const pageNav = summary.totalPages > 1
+        ? `
+          <div class="epaper-controls">
+            <button type="button" class="ctrl-btn" id="btnPrevPage">← Previous page</button>
+            <span class="pill">TRMNL page ${summary.galleryPage + 1} / ${summary.totalPages}</span>
+            <button type="button" class="ctrl-btn" id="btnNextPage">Next page →</button>
+          </div>
+        `
+        : '';
+
+      if (summary.canOpenToday) {
+        hero.innerHTML = `
+          <div class="pack-foil" id="foilPack">
+            <div class="pack-foil-inner">
+              <div class="pack-kicker">PACK #${summary.packCount + 1} · READY</div>
+              <div class="pack-title">5 WEATHER CARDS</div>
+              <div class="pack-sub">Bubble-free C++17 &amp; GLSL Acrylic Pour · Live Open-Meteo</div>
+            </div>
+          </div>
+          <button type="button" class="btn-open-pack" id="btnOpenPack">✨ Open today’s pack (5 cards)</button>
+          ${pageNav}
+        `;
+        document.getElementById('btnOpenPack').addEventListener('click', handleOpenPack);
+        document.getElementById('foilPack').addEventListener('click', handleOpenPack);
+      } else {
+        hero.innerHTML = `
+          <div class="tomorrow-box">
+            <h2>✓ Pack opened!</h2>
+            <p>Scan tomorrow for five more cities.<br/>Next pack at midnight (in <strong>${timeUntilMidnightDk()}</strong>).</p>
+          </div>
+          ${pageNav}
+        `;
+      }
+
+      const prevBtn = document.getElementById('btnPrevPage');
+      const nextBtn = document.getElementById('btnNextPage');
+      if (prevBtn) prevBtn.addEventListener('click', () => flipEpaperPage(-1));
+      if (nextBtn) nextBtn.addEventListener('click', () => flipEpaperPage(1));
+    }
+
+    function renderFilters(summary) {
+      const rc = summary.rarityCounts || {};
+      const rDefs = [
+        ['all', `All (${summary.totalCards})`],
+        ['record', `★★★★ Record (${rc.record || 0})`],
+        ['phenomenon', `★★★ Phenomenon (${rc.phenomenon || 0})`],
+        ['unusual', `★★ Unusual (${rc.unusual || 0})`],
+        ['normal', `★ Normal (${rc.normal || 0})`],
+      ];
+      const rf = document.getElementById('rarityFilters');
+      rf.innerHTML = rDefs
+        .map(([k, lbl]) => `<button type="button" class="chip ${activeRarity === k ? 'active' : ''}" data-r="${k}">${lbl}</button>`)
+        .join('');
+      for (const btn of rf.querySelectorAll('.chip')) {
+        btn.addEventListener('click', () => {
+          activeRarity = btn.dataset.r;
+          renderFilters(currentSummary);
+          renderCollection(currentSummary);
+        });
+      }
+
+      const cc = summary.continentCounts || {};
+      const cDefs = [
+        ['all', 'All continents'],
+        ['EU', `EU (${cc.EU || 0})`],
+        ['AS', `AS (${cc.AS || 0})`],
+        ['NA', `NA (${cc.NA || 0})`],
+        ['SA', `SA (${cc.SA || 0})`],
+        ['AF', `AF (${cc.AF || 0})`],
+        ['OC', `OC (${cc.OC || 0})`],
+        ['AN', `AN (${cc.AN || 0})`],
+      ];
+      const cf = document.getElementById('contFilters');
+      cf.innerHTML = cDefs
+        .map(([k, lbl]) => `<button type="button" class="chip ${activeContinent === k ? 'active' : ''}" data-c="${k}">${lbl}</button>`)
+        .join('');
+      for (const btn of cf.querySelectorAll('.chip')) {
+        btn.addEventListener('click', () => {
+          activeContinent = btn.dataset.c;
+          renderFilters(currentSummary);
+          renderCollection(currentSummary);
+        });
+      }
+    }
+
+    async function renderCollection(summary) {
+      const allCards = summary.cards || [];
+      const filtered = allCards.filter((c) => {
+        if (activeRarity !== 'all' && (c.rarity?.tier || 'normal') !== activeRarity) return false;
+        if (activeContinent !== 'all' && c.city?.continent !== activeContinent) return false;
+        return true;
+      });
+
+      document.getElementById('filteredCount').textContent = `${filtered.length} cards`;
+      const grid = document.getElementById('collectionGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1; color:var(--muted); text-align:center; padding:24px; font-weight:700;">
+          ${allCards.length === 0 ? 'Open your first pack above!' : 'No cards match this filter.'}
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((c) => buildCardHtml(c, `col_${c.id}`)).join('');
+      await hydrateCardsInContainer(grid, filtered, 'col');
+    }
+
+    async function renderAll(summary, justOpenedCards = null) {
+      currentSummary = summary;
+      const ws = summary.worldStats || { totalCities: 172493, totalCountries: 247 };
+      document.getElementById('worldSub').textContent =
+        `${ws.totalCities.toLocaleString('en-GB')} cities · ${ws.totalCountries} countries · All continents`;
+      document.getElementById('pillTotal').textContent = `${summary.totalCards} cards`;
+      document.getElementById('pillCountries').textContent = `${summary.uniqueCountriesCount} countries`;
+      const rc = summary.rarityCounts || {};
+      const special = (rc.unusual || 0) + (rc.phenomenon || 0) + (rc.record || 0);
+      document.getElementById('pillSpecial').textContent = `${special} phenomena`;
+
+      renderHero(summary);
+      renderFilters(summary);
+
+      const newSec = document.getElementById('newPackSection');
+      if (Array.isArray(justOpenedCards) && justOpenedCards.length > 0) {
+        newSec.style.display = 'flex';
+        document.getElementById('newPackLabel').textContent = `Pack #${summary.packCount} · ${summary.todayKey}`;
+        const nGrid = document.getElementById('newPackGrid');
+        nGrid.innerHTML = justOpenedCards.map((c) => buildCardHtml(c, `new_${c.id}`)).join('');
+        await hydrateCardsInContainer(nGrid, justOpenedCards, 'new');
+      }
+
+      await renderCollection(summary);
+    }
+
+    async function handleOpenPack() {
+      const btn = document.getElementById('btnOpenPack');
+      if (btn) btn.disabled = true;
+      setStatus('🌍 Choosing cities, loading weather history and generating artwork...');
+      try {
+        const res = await fetch('/api/cards/open-pack', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Could not open pack');
+
+        const specials = (data.newCards || []).filter((c) => c.rarity?.tier !== 'normal').length;
+        setStatus(
+          `✨ Pack #${data.packNumber} opened! Five new cards (${specials > 0 ? `${specials} special cards!` : 'seasonal weather'}) — display updated!`
+        );
+        await renderAll(data.summary, data.newCards);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function flipEpaperPage(delta) {
+      if (!currentSummary) return;
+      const total = Math.max(1, currentSummary.totalPages);
+      const next = ((currentSummary.galleryPage + delta) % total + total) % total;
+      setStatus(`Turning to page ${next + 1} of ${total}...`);
+      try {
+        const res = await fetch('/api/cards/page', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page: next }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        currentSummary = data.summary;
+        renderHero(currentSummary);
+        setStatus(`Showing page ${data.summary.galleryPage + 1} / ${data.summary.totalPages}!`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, true);
+      }
+    }
+
+    async function openInspector(card) {
+      const modal = document.getElementById('inspectModal');
+      const slot = document.getElementById('inspectCardSlot');
+      slot.innerHTML = buildCardHtml(card, 'inspect_art');
+      const canvas = document.getElementById('inspect_art');
+      const bytes = await fetchFieldBytes(card.id);
+      inspectState = { card, bytes, canvas };
+
+      window.INKDECK_ACRYLIC.renderAcrylicToCanvas(canvas, bytes, card.pour || {}, {
+        monochrome: false,
+        rarityRank: Number(card.rarity?.rank || 1),
+      });
+
+      const w = card.weather || {};
+      const clim = w.climatology;
+      const p = card.pour || {};
+      const swatches = [...(p.palette || []), p.metallic]
+        .filter(Boolean)
+        .map((hex) => `<span class="swatch" style="background:${esc(hex)}" title="${esc(hex)}"></span>`)
+        .join('');
+
+      document.getElementById('inspectDetails').innerHTML = `
+        <div><strong>${esc(card.city?.name)}, ${esc(card.city?.country)}</strong> (${esc(card.city?.continentDa)}) · ${esc(card.city?.coordText)} · Elevation ${card.city?.elev || 0} m</div>
+        <div style="margin-top:5px"><strong>Category:</strong> ${esc(card.rarity?.labelDa)} — ${esc(card.rarity?.badgeText)} (${esc(card.rarity?.phenomenon)})</div>
+        ${
+          clim
+            ? `<div style="margin-top:4px"><strong>30-year climate average (${esc(clim.spanYears)}):</strong> Normal ${clim.normalMean}°C · Historical range ${clim.histMin}°C to ${clim.histMax}°C · Deviation <strong>${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C (${clim.zScore >= 0 ? '+' : ''}${clim.zScore}σ)</strong></div>`
+            : ''
+        }
+        <div style="margin-top:5px"><strong>C++17 &amp; GLSL Acrylic Pour:</strong> ${esc(p.technique)} · Palette: ${esc(p.paletteName)} · <strong>${p.bubbleFreeScore || 99.8}% bubble-free</strong> (${p.bubblesEliminated || 0} microbubbles removed, ${p.degasPasses || 3} passes) · Chaos-index ${p.chaosIndex || 0.85}</div>
+        <div class="palette-swatches">${swatches}</div>
+      `;
+
+      const updateTilt = (clientX, clientY) => {
+        if (!inspectState) return;
+        const rect = canvas.getBoundingClientRect();
+        const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
+        window.INKDECK_ACRYLIC.renderAcrylicToCanvas(canvas, bytes, card.pour || {}, {
+          monochrome: false,
+          rarityRank: Number(card.rarity?.rank || 1),
+          tiltX: nx * 0.9,
+          tiltY: -ny * 0.9,
+        });
+      };
+
+      canvas.onpointermove = (e) => updateTilt(e.clientX, e.clientY);
+      canvas.ontouchmove = (e) => {
+        if (e.touches[0]) updateTilt(e.touches[0].clientX, e.touches[0].clientY);
+      };
+
+      modal.classList.add('open');
+    }
+
+    document.getElementById('btnCloseModal').addEventListener('click', () => {
+      document.getElementById('inspectModal').classList.remove('open');
+      inspectState = null;
+    });
+    document.getElementById('inspectModal').addEventListener('click', (e) => {
+      if (e.target.id === 'inspectModal') {
+        document.getElementById('inspectModal').classList.remove('open');
+        inspectState = null;
+      }
+    });
+
+    async function load() {
+      try {
+        const res = await fetch('/api/cards');
+        const data = await res.json();
+        if (data.ok) await renderAll(data.summary);
+      } catch (err) {
+        setStatus(`Could not connect to InkDeck: ${err.message}`, true);
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>

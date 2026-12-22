@@ -1,0 +1,60 @@
+{
+  "id": "christmas-hearth-shaders",
+  "name": "Christmas Hearth",
+  "description": "A stone fireplace with flickering reflections and five personalized stockings.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "floyd-4gray",
+  "threshold": 144,
+  "contrast": 1.08,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "names": {
+      "type": "text",
+      "label": "Stocking names, separated by commas",
+      "placeholder": "Sky, Ash, Ivy, Robin, Pip",
+      "help": "Names change positions each hour."
+    },
+    "cacheMinutes": {
+      "type": "number",
+      "label": "Refresh flames and stockings every (minutes)",
+      "min": 5,
+      "max": 1440,
+      "step": 5,
+      "help": "Defaults to one hour."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Fixed seed (optional)",
+      "placeholder": "Leave blank to shuffle"
+    },
+    "showTechBar": {
+      "type": "boolean",
+      "label": "Show mood and seed"
+    }
+  },
+  "defaultConfig": {
+    "names": "Sky, Ash, Ivy, Robin, Pip",
+    "cacheMinutes": 60,
+    "seed": "",
+    "showTechBar": true
+  },
+  "tags": [
+    "christmas",
+    "fireplace",
+    "glsl",
+    "webgl",
+    "cpp",
+    "2bit"
+  ]
+}

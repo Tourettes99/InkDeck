@@ -1,0 +1,48 @@
+{
+  "id": "acrylic-weather-cards",
+  "name": "Acrylic Weather Cards",
+  "description": "Collect five new cards a day with local weather, climate records and procedurally generated acrylic art. Scan the QR code to open a pack.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "atkinson-4gray",
+  "threshold": 144,
+  "contrast": 1.06,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 20000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "title": {
+      "type": "text",
+      "label": "Gallery heading",
+      "placeholder": "ACRYLIC WEATHER CARDS"
+    },
+    "customCardsUrl": {
+      "type": "text",
+      "label": "Custom QR link",
+      "placeholder": "Leave blank for the LAN address",
+      "help": "Scan with your phone to open five full-color cards."
+    }
+  },
+  "defaultConfig": {
+    "title": "ACRYLIC WEATHER CARDS",
+    "customCardsUrl": ""
+  },
+  "tags": [
+    "games",
+    "cards",
+    "acrylic",
+    "glsl",
+    "cpp",
+    "weather",
+    "qr",
+    "2bit"
+  ]
+}

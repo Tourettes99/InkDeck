@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Acrylic Weather Cards (C++ · GLSL)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      display: grid;
+      grid-template-rows: 38px 366px 76px;
+      overflow: hidden;
+      border: 2.5px solid #000000;
+    }
+
+    /* TOP GALLERY BAR */
+    .top-bar {
+      background: #000000;
+      color: #ffffff;
+      padding: 0 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #000000;
+    }
+    .top-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .top-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .top-sub {
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      opacity: 0.92;
+    }
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .page-pill {
+      background: #ffffff;
+      color: #000000;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+    }
+
+    /* MAIN GALLERY WALL: 3 POKEMON-STYLE CARDS + 1 RIGHT QR/STATUS PANEL */
+    .gallery-wall {
+      padding: 10px 11px 9px;
+      display: grid;
+      grid-template-columns: 196px 196px 196px 156px;
+      gap: 10px;
+      align-items: stretch;
+      background: #ffffff;
+    }
+
+    /* POKEMON-INSPIRED COLLECTIBLE CARD */
+    .poke-card {
+      position: relative;
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      border-radius: 9px;
+      box-shadow: 3px 3px 0 #000000;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* RARITY VISUAL FRAME DISTINCTIONS */
+    .poke-card.tier-unusual {
+      border: 3px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      background: #f4f4f4;
+    }
+    .poke-card.tier-phenomenon {
+      border: 3.5px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff 0px,
+        #ffffff 4px,
+        #d4d4d4 4px,
+        #d4d4d4 6px
+      );
+    }
+    .poke-card.tier-record {
+      border: 4px solid #000000;
+      box-shadow: 5px 5px 0 #000000;
+      background: #000000;
+      padding: 6px;
+    }
+    .poke-card.tier-record .card-inner {
+      border: 2px solid #ffffff;
+      background: #ffffff;
+    }
+
+    .card-inner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border: 1.5px solid #000000;
+      border-radius: 5px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .poke-card.tier-unusual .card-inner {
+      border: 2px solid #000000;
+    }
+    .poke-card.tier-phenomenon .card-inner {
+      border: 2.5px solid #000000;
+    }
+
+    /* CARD HEADER (Pokemon Name + HP-style Temperature) */
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px 3px;
+      border-bottom: 2px solid #000000;
+      background: #ffffff;
+      color: #000000;
+      gap: 4px;
+      min-height: 33px;
+    }
+    .poke-card.tier-phenomenon .card-head,
+    .poke-card.tier-record .card-head {
+      background: #000000;
+      color: #ffffff;
+    }
+    .city-block {
+      min-width: 0;
+      flex: 1;
+    }
+    .city-name {
+      font-size: 11.5px;
+      font-weight: 900;
+      line-height: 1.05;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.01em;
+    }
+    .city-country {
+      font-family: Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0.9;
+    }
+    .temp-hp {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .temp-val {
+      font-family: "Arial Black", "Segoe UI Black", sans-serif;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .stars-row {
+      font-size: 8.5px;
+      line-height: 1;
+      letter-spacing: 0.5px;
+      margin-top: 1px;
+    }
+
+    /* TOP HALF: FULL-BLEED ACRYLIC PAINT POURING ARTWORK */
+    .art-window {
+      position: relative;
+      height: 158px;
+      width: 100%;
+      background: #111111;
+      border-bottom: 2.5px solid #000000;
+      overflow: hidden;
+    }
+    .art-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .rarity-ribbon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #000000;
+      color: #ffffff;
+      border-top: 1.5px solid #ffffff;
+      padding: 2px 5px;
+      font-family: Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .poke-card.tier-record .rarity-ribbon {
+      background: #ffffff;
+      color: #000000;
+      border-top: 2px solid #000000;
+    }
+    .corner-seal {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      background: #000000;
+      color: #ffffff;
+      border: 1.5px solid #ffffff;
+      padding: 1px 5px;
+      font-family: Consolas, monospace;
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* BOTTOM HALF: STRUCTURED WEATHER DATA BOX (fills entire lower half cleanly) */
+    .weather-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px 6px 4px;
+      background: #ffffff;
+    }
+    .cond-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #000000;
+      padding-bottom: 3px;
+      gap: 4px;
+    }
+    .cond-name {
+      font-size: 10.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .delta-chip {
+      font-family: Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border: 1.5px solid #000000;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .delta-chip.strong {
+      background: #000000;
+      color: #ffffff;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      margin: 3px 0;
+    }
+    .stat-cell {
+      border: 1.5px solid #000000;
+      padding: 2px 4px;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+    }
+    .stat-lbl {
+      font-family: Consolas, monospace;
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .phenom-note {
+      font-size: 8.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      border-top: 1px dashed #000000;
+      padding-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 7.5px;
+      font-weight: 800;
+      border-top: 1.5px solid #000000;
+      padding-top: 2px;
+      text-transform: uppercase;
+    }
+
+    /* EMPTY SLEEVE CARD (when collection < 3 or last page has open slots) */
+    .empty-card {
+      border: 2.5px dashed #000000;
+      border-radius: 9px;
+      background: #ffffff;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+    .empty-badge {
+      border: 2px solid #000000;
+      padding: 3px 8px;
+      font-family: Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .empty-title {
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+    .empty-sub {
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    /* RIGHT QR / "SCAN TOMORROW" COLUMN */
+    .qr-panel {
+      border: 2.5px solid #000000;
+      border-radius: 9px;
+      box-shadow: 3px 3px 0 #000000;
+      background: #ffffff;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+    .qr-kicker {
+      background: #000000;
+      color: #ffffff;
+      width: 100%;
+      padding: 4px 5px;
+      font-family: Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .qr-box {
+      width: 134px;
+      height: 134px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+    /* TRANSFORMED SQUARE BOX AFTER TODAY'S PACK IS OPENED */
+    .tomorrow-square {
+      width: 136px;
+      height: 158px;
+      border: 3px solid #000000;
+      box-shadow: 3px 3px 0 #000000;
+      background: #ffffff;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+    .tomorrow-stamp {
+      background: #000000;
+      color: #ffffff;
+      font-family: Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 2px 6px;
+      width: 100%;
+      text-transform: uppercase;
+    }
+    .tomorrow-main {
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.15;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .tomorrow-sub {
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      border-top: 1.5px dashed #000000;
+      padding-top: 5px;
+    }
+    .qr-cta {
+      font-size: 11.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+    .qr-desc {
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .qr-url {
+      width: 100%;
+      border-top: 1.5px solid #000000;
+      padding-top: 4px;
+      font-family: Consolas, monospace;
+      font-size: 8.5px;
+      font-weight: 900;
+      word-break: break-all;
+    }
+
+    /* BOTTOM WORLD ATLAS & COLLECTOR FOOTER */
+    .bottom-bar {
+      border-top: 2.5px solid #000000;
+      padding: 5px 12px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+    .atlas-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cont-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .cont-pill {
+      border: 1.5px solid #000000;
+      padding: 2px 6px;
+      font-family: Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 900;
+      background: #ffffff;
+      color: #000000;
+    }
+    .cont-pill.has {
+      background: #000000;
+      color: #ffffff;
+    }
+    .world-count {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 800;
+      border-top: 1px dashed #000000;
+      padding-top: 4px;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-left">
+      <span class="top-title" id="galleryTitle">ACRYLIC WEATHER CARDS</span>
+      <span class="top-sub" id="collectionStats">0 CARDS · 0 PACKS</span>
+    </div>
+    <div class="top-right">
+      <span id="rarityQuick">0 PHENOMENA</span>
+      <span class="page-pill" id="pagePill">PAGE 1 / 1</span>
+    </div>
+  </header>
+
+  <main class="gallery-wall" id="galleryWall"></main>
+
+  <footer class="bottom-bar">
+    <div class="atlas-row">
+      <div class="cont-pills" id="contPills"></div>
+      <div class="world-count" id="worldCount">WORLD: 0 / 172.493 CITIES · 0 / 247 COUNTRIES</div>
+    </div>
+    <div class="meta-row">
+      <span id="rarityBreakdown">★ NORMAL: 0 · ★★ UNUSUAL: 0 · ★★★ PHENOMENON: 0 · ★★★★ RECORD: 0</span>
+      <span id="techMeta">C++17 ACRYLIC · GLSL · WI-FI</span>
+    </div>
+  </footer>
+
+  <script src="/plugin-assets/acrylic-weather-cards/acrylicShader.js"></script>
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+      const dev = ctx.device || {};
+
+      const esc = (s) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const fmtTemp = (v) => {
+        const n = Math.round(Number(v || 0));
+        return `${n}°C`;
+      };
+
+      const fmtSigned = (v) => {
+        const n = Number(v || 0);
+        return `${n >= 0 ? '+' : ''}${n.toFixed(1)}°`;
+      };
+
+      const totalCards = Number(d.totalCards || 0);
+      const packCount = Number(d.packCount || 0);
+      const pageNumber = Number(d.pageNumber || 1);
+      const totalPages = Math.max(1, Number(d.totalPages || 1));
+      const openedToday = Boolean(d.openedToday);
+      const pageCards = Array.isArray(d.pageCards) ? d.pageCards : [];
+      const rc = d.rarityCounts || { normal: 0, unusual: 0, phenomenon: 0, record: 0 };
+      const cc = d.continentCounts || { EU: 0, AS: 0, NA: 0, SA: 0, AF: 0, OC: 0, AN: 0 };
+      const ws = d.worldStats || { totalCities: 172493, totalCountries: 247 };
+
+      document.getElementById('galleryTitle').textContent = cfg.title || 'ACRYLIC WEATHER CARDS';
+      document.getElementById('collectionStats').textContent =
+        `${totalCards} ${totalCards === 1 ? 'CARD' : 'CARDS'} · ${packCount} ${packCount === 1 ? 'PACK' : 'PACKS'}`;
+      const specialCount = (rc.unusual || 0) + (rc.phenomenon || 0) + (rc.record || 0);
+      document.getElementById('rarityQuick').textContent = `${specialCount} SPECIAL`;
+      document.getElementById('pagePill').textContent = `PAGE ${pageNumber} / ${totalPages}`;
+
+      // Render 3 card slots + right QR/Tomorrow panel
+      const wall = document.getElementById('galleryWall');
+      const cardSlotsHtml = [];
+
+      for (let i = 0; i < 3; i++) {
+        const card = pageCards[i];
+        if (!card) {
+          const isEmptyCollection = totalCards === 0;
+          cardSlotsHtml.push(`
+            <div class="empty-card">
+              <div class="empty-badge">${isEmptyCollection ? `SLOT #${i + 1}` : 'NEXT PACK'}</div>
+              <div class="empty-title">${isEmptyCollection ? 'Scan for your first pack' : 'Open more tomorrow'}</div>
+              <div class="empty-sub">${
+                isEmptyCollection
+                  ? 'Five cities a day with acrylic art and live Open-Meteo weather.'
+                  : 'Five new cities daily. The gallery turns the page on each refresh.'
+              }</div>
+            </div>
+          `);
+          continue;
+        }
+
+        const c = card.city || {};
+        const w = card.weather || {};
+        const r = card.rarity || { tier: 'normal', stars: 1, labelDa: 'NORMAL', badgeText: 'SEASONAL' };
+        const p = card.pour || {};
+        const tier = r.tier || 'normal';
+        const stars = '★'.repeat(Math.max(1, Math.min(4, Number(r.stars || 1))));
+        const clim = w.climatology;
+        const deltaStr = clim ? `${fmtSigned(clim.tempDelta)}` : (r.labelDa || 'NORM');
+        const strongDelta = tier !== 'normal';
+
+        const ribbonHtml =
+          tier !== 'normal'
+            ? `<div class="rarity-ribbon">
+                 <span>${tier === 'record' ? '✦ ' : ''}${esc(r.badgeText || r.labelDa)}</span>
+                 <span>${esc(r.labelDa)}</span>
+               </div>`
+            : '';
+
+        const cornerSealHtml =
+          tier === 'record'
+            ? `<div class="corner-seal">✦ 30-YEAR RECORD</div>`
+            : tier === 'phenomenon'
+              ? `<div class="corner-seal">★ PHENOMENON</div>`
+              : '';
+
+        const bottomNote =
+          tier !== 'normal' && r.phenomenon
+            ? esc(r.phenomenon)
+            : `DAY ${fmtTemp(w.dailyMin)} / ${fmtTemp(w.dailyMax)} · PRECIP ${Number(w.dailyPrecip || 0).toFixed(1)} MM`;
+
+        const techShort = String(p.technique || 'Acrylic').split(' ')[0].toUpperCase();
+
+        cardSlotsHtml.push(`
+          <article class="poke-card tier-${esc(tier)}">
+            <div class="card-inner">
+              <div class="card-head">
+                <div class="city-block">
+                  <div class="city-name">${esc(c.name || 'Ukendt')}</div>
+                  <div class="city-country">${esc(c.country || c.cc || '')} · ${esc(c.continent || '')}</div>
+                </div>
+                <div class="temp-hp">
+                  <div class="temp-val">${fmtTemp(w.temp)}</div>
+                  <div class="stars-row">${stars}</div>
+                </div>
+              </div>
+
+              <div class="art-window">
+                <canvas class="art-canvas" id="art_${i}" width="376" height="312"></canvas>
+                ${cornerSealHtml}
+                ${ribbonHtml}
+              </div>
+
+              <div class="weather-box">
+                <div class="cond-row">
+                  <span class="cond-name">${esc(w.conditionDa || 'Weather')}</span>
+                  <span class="delta-chip ${strongDelta ? 'strong' : ''}">${esc(deltaStr)}</span>
+                </div>
+                <div class="stats-grid">
+                  <div class="stat-cell">
+                    <span class="stat-lbl">FEELS LIKE</span>
+                    <span class="stat-val">${fmtTemp(w.feelsLike)}</span>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-lbl">WIND</span>
+                    <span class="stat-val">${Math.round(Number(w.windSpeed || 0))} ${esc(w.windCompass || '')}</span>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-lbl">RH</span>
+                    <span class="stat-val">${Math.round(Number(w.humidity || 0))}%</span>
+                  </div>
+                  <div class="stat-cell">
+                    <span class="stat-lbl">PRESSURE</span>
+                    <span class="stat-val">${Math.round(Number(w.pressure || 1013))} hPa</span>
+                  </div>
+                </div>
+                <div class="phenom-note">${bottomNote}</div>
+                <div class="card-foot">
+                  <span>#${String(card.serial || 0).padStart(4, '0')} · ${esc(techShort)}</span>
+                  <span>${esc(c.coordText || '')}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        `);
+      }
+
+      // Right Panel: LIVE QR CODE (if pack available today) OR TRANSFORMED SQUARE BOX (after scanning today!)
+      const shortUrl = esc(d.shortUrl || '192.168.1.100:8787/cards');
+      let rightPanelHtml = '';
+      if (openedToday) {
+        rightPanelHtml = `
+          <aside class="qr-panel">
+            <div class="qr-kicker">PACK OPENED</div>
+            <div class="tomorrow-square">
+              <div class="tomorrow-stamp">5 CARDS ADDED</div>
+              <div class="tomorrow-main">SCAN TOMORROW</div>
+              <div class="tomorrow-sub">for more cities and weather</div>
+            </div>
+            <div class="qr-desc">Next pack at midnight</div>
+            <div class="qr-url">${shortUrl}</div>
+          </aside>
+        `;
+      } else {
+        rightPanelHtml = `
+          <aside class="qr-panel">
+            <div class="qr-kicker">OPEN 5 CARDS</div>
+            <div class="qr-box">${d.qrSvg || ''}</div>
+            <div class="qr-cta">Scan with phone</div>
+            <div class="qr-desc">One daily pack of acrylic art and live weather</div>
+            <div class="qr-url">${shortUrl}</div>
+          </aside>
+        `;
+      }
+
+      wall.innerHTML = cardSlotsHtml.join('') + rightPanelHtml;
+
+      // Render WebGL GLSL C++17 Acrylic Paint Pouring onto each card canvas in 4-Gray E-Paper mode!
+      for (let i = 0; i < 3; i++) {
+        const card = pageCards[i];
+        if (!card || !card.fieldB64) continue;
+        const canvas = document.getElementById(`art_${i}`);
+        if (canvas && window.INKDECK_ACRYLIC) {
+          window.INKDECK_ACRYLIC.renderAcrylicToCanvas(canvas, card.fieldB64, card.pour || {}, {
+            monochrome: true,
+            rarityRank: Number(card.rarity?.rank || 1),
+          });
+        }
+      }
+
+      // Bottom World Continents & Rarity Collector Strip
+      const contOrder = [
+        ['EU', 'EU'],
+        ['AS', 'AS'],
+        ['NA', 'NA'],
+        ['SA', 'SA'],
+        ['AF', 'AF'],
+        ['OC', 'OC'],
+        ['AN', 'AN'],
+      ];
+      document.getElementById('contPills').innerHTML = contOrder
+        .map(([code, lbl]) => {
+          const n = Number(cc[code] || 0);
+          return `<span class="cont-pill ${n > 0 ? 'has' : ''}">${lbl} ${n}</span>`;
+        })
+        .join('');
+
+      document.getElementById('worldCount').textContent =
+        `WORLD: ${totalCards} / ${Number(ws.totalCities || 172493).toLocaleString('en-GB')} CITIES · ${Number(d.uniqueCountriesCount || 0)} / ${Number(ws.totalCountries || 247)} COUNTRIES`;
+
+      document.getElementById('rarityBreakdown').textContent =
+        `★ NORMAL ${rc.normal || 0}  ·  ★★ UNUSUAL ${rc.unusual || 0}  ·  ★★★ PHENOMENON ${rc.phenomenon || 0}  ·  ★★★★ RECORD ${rc.record || 0}`;
+
+      const now = d.nowIso ? new Date(d.nowIso) : new Date();
+      const batt = dev.batteryPct ? `BATT ${dev.batteryPct}%` : 'LOCAL';
+      const nextPageHint = totalPages > 1 ? `NEXT P.${(pageNumber % totalPages) + 1}` : 'GALLERY';
+      document.getElementById('techMeta').textContent =
+        `C++17 ACRYLIC · ${nextPageHint} · ${batt} · ${now.toTimeString().slice(0, 5)}`;
+
+      if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+    })();
+  </script>
+</body>
+</html>

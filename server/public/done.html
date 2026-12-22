@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Completed Tasks — InkDeck</title>
+  <style>
+    :root {
+      --bg: #f3f2ed;
+      --card: #ffffff;
+      --ink: #121211;
+      --muted: #666560;
+      --border: #d4d2c9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 18px 16px 40px;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    header {
+      background: var(--ink);
+      color: #fff;
+      padding: 16px 18px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .count-pill {
+      background: #fff;
+      color: var(--ink);
+      font-weight: 900;
+      font-size: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+    .card {
+      background: var(--card);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+    label.lbl {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    textarea, input.rem-input {
+      width: 100%;
+      padding: 11px 12px;
+      font-size: 15.5px;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea {
+      resize: none;
+      min-height: 64px;
+    }
+    input.rem-input {
+      border-style: dashed;
+      font-size: 14.5px;
+    }
+    textarea:focus, input.rem-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(0,0,0,0.12); }
+    .rem-wrap { margin-top: 10px; }
+    .item-rem {
+      margin-top: 5px;
+      padding: 4px 8px;
+      border-left: 3px solid var(--ink);
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #222;
+    }
+    .item-actions { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+    .clear-rem-btn {
+      border: 1.5px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 12px 0 14px;
+    }
+    .tag-btn {
+      border: 1.5px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tag-btn.active { background: var(--ink); color: #fff; }
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .submit-btn:active { transform: scale(0.99); }
+    .status-msg {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #166534;
+      min-height: 18px;
+    }
+    .list-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .list-head h2 { margin: 0; font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .items { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: #faf9f5;
+    }
+    .check {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .item-txt { font-size: 15px; font-weight: 700; line-height: 1.25; }
+    .item-meta { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .del-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .empty { font-size: 13.5px; color: var(--muted); padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Completed Tasks</h1>
+        <div id="todayLabel" style="font-size:12px;opacity:0.75;margin-top:2px;">Today</div>
+      </div>
+      <div class="count-pill" id="countPill">0 done</div>
+    </header>
+
+    <form class="card" id="doneForm">
+      <label class="lbl" for="inpTask">What did you finish?</label>
+      <textarea id="inpTask" placeholder="Cleaned the kitchen, went for a run, finished a report..." required></textarea>
+
+      <div class="rem-wrap">
+        <label class="lbl" for="inpRemaining">Anything left to do? (optional)</label>
+        <input id="inpRemaining" class="rem-input" type="text" maxlength="140" placeholder="Vacuum the floor or send an email tomorrow..." />
+      </div>
+
+      <div class="tags" id="tagBar">
+        <button type="button" class="tag-btn active" data-tag="TASK">TASK</button>
+        <button type="button" class="tag-btn" data-tag="WORK">WORK</button>
+        <button type="button" class="tag-btn" data-tag="HOME">HOME</button>
+        <button type="button" class="tag-btn" data-tag="HEALTH">HEALTH</button>
+        <button type="button" class="tag-btn" data-tag="PROJECT">PROJECT</button>
+      </div>
+
+      <button type="submit" class="submit-btn" id="btnSubmit">Add completed task &check;</button>
+      <div class="status-msg" id="statusMsg"></div>
+    </form>
+
+    <section class="card">
+      <div class="list-head">
+        <h2>Logged today</h2>
+        <span id="streakLabel" style="font-size:12px;font-weight:700;color:#666;"></span>
+      </div>
+      <div class="items" id="itemsList"></div>
+    </section>
+  </div>
+
+  <script>
+    let selectedTag = 'TASK';
+
+    for (const btn of document.querySelectorAll('#tagBar .tag-btn')) {
+      btn.addEventListener('click', () => {
+        selectedTag = btn.dataset.tag;
+        for (const b of document.querySelectorAll('#tagBar .tag-btn')) {
+          b.classList.toggle('active', b === btn);
+        }
+      });
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function loadList() {
+      const res = await fetch('/api/done');
+      const data = await res.json();
+      if (!data.ok) return;
+
+      const s = data.summary;
+      document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-GB', {
+        weekday: 'long', day: 'numeric', month: 'long'
+      });
+      document.getElementById('countPill').textContent = `${s.todayCount} done`;
+      document.getElementById('streakLabel').textContent = s.streak > 0 ? `Streak: ${s.streak} day${s.streak === 1 ? '' : 's'}` : '';
+
+      const box = document.getElementById('itemsList');
+      if (!s.items.length) {
+        box.innerHTML = '<div class="empty">Add your first completed task above.</div>';
+        return;
+      }
+
+      box.innerHTML = s.items
+        .map((it) => `
+          <div class="item">
+            <div class="check">&check;</div>
+            <div>
+              <div class="item-txt">${esc(it.text)}</div>
+              <div class="item-meta">${esc(it.time)} &middot; ${esc(it.tag)}</div>
+              ${it.remaining ? `<div class="item-rem"><strong>Remaining:</strong> ${esc(it.remaining)}</div>` : ''}
+            </div>
+            <div class="item-actions">
+              ${it.remaining ? `<button type="button" class="clear-rem-btn" data-clear-id="${esc(it.id)}">Mark finished &check;</button>` : ''}
+              <button type="button" class="del-btn" data-id="${esc(it.id)}">Delete</button>
+            </div>
+          </div>
+        `)
+        .join('');
+
+      for (const btn of box.querySelectorAll('.clear-rem-btn')) {
+        btn.addEventListener('click', async () => {
+          await fetch(`/api/done/${encodeURIComponent(btn.dataset.clearId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ remaining: '' }),
+          });
+          await loadList();
+        });
+      }
+
+      for (const btn of box.querySelectorAll('.del-btn')) {
+        btn.addEventListener('click', async () => {
+          await fetch(`/api/done/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+          await loadList();
+        });
+      }
+    }
+
+    document.getElementById('doneForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ta = document.getElementById('inpTask');
+      const rem = document.getElementById('inpRemaining');
+      const msg = document.getElementById('statusMsg');
+      const btn = document.getElementById('btnSubmit');
+      const text = ta.value.trim();
+      const remaining = rem.value.trim();
+      if (!text) return;
+
+      btn.disabled = true;
+      msg.style.color = '#166534';
+      msg.textContent = 'Saving and updating the display...';
+      try {
+        const res = await fetch('/api/done', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, remaining, tag: selectedTag }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error');
+        ta.value = '';
+        rem.value = '';
+        msg.textContent = 'Task added and display updated.';
+        await loadList();
+      } catch (err) {
+        msg.style.color = '#b52424';
+        msg.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('inpTask').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('doneForm').requestSubmit();
+      }
+    });
+
+    loadList();
+  </script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Poleret Stenpejs &amp; Julesokker (C++ · GLSL)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: Georgia, "Times New Roman", serif;
+      position: relative;
+      overflow: hidden;
+    }
+    #glCanvas, #fgCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+    }
+    #glCanvas { z-index: 1; }
+    #fgCanvas { z-index: 5; pointer-events: none; }
+
+    .tech-bar {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      bottom: 4px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: rgba(14, 14, 14, 0.90);
+      padding: 2px 10px;
+    }
+    .tech-bar.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas" width="800" height="480"></canvas>
+  <canvas id="fgCanvas" width="800" height="480"></canvas>
+
+  <footer class="tech-bar" id="techBar">
+    <span id="moodEl">STONE FIREPLACE</span>
+    <span id="metaEl">C++17 · GLSL · #--------</span>
+  </footer>
+
+  <script src="shaders.js"></script>
+  <script>
+    (function () {
+      const ctxData = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctxData.config || {};
+      const data = ctxData.data || {};
+
+      const showTechBar = cfg.showTechBar !== false;
+      document.getElementById('techBar').classList.toggle('hidden', !showTechBar);
+
+      const stockings = Array.isArray(data.stockings) && data.stockings.length > 0
+        ? data.stockings
+        : [
+            { name: 'Sky', pattern: 0, tiltDeg: -1.8, dropOffset: 0 },
+            { name: 'Ash', pattern: 1, tiltDeg: 1.4, dropOffset: 2 },
+            { name: 'Ivy', pattern: 2, tiltDeg: -1.1, dropOffset: -1 },
+            { name: 'Robin', pattern: 3, tiltDeg: 1.9, dropOffset: 1 },
+            { name: 'Pip', pattern: 4, tiltDeg: -1.5, dropOffset: 0 },
+          ];
+
+      const count = stockings.length;
+      const startX = 128;
+      const endX = 672;
+      const stepX = count > 1 ? (endX - startX) / (count - 1) : 0;
+      const sockLayout = stockings.map((st, idx) => ({
+        ...st,
+        cx: Math.round(startX + idx * stepX),
+        dropOffset: Number(st.dropOffset || 0),
+        tiltDeg: Number(st.tiltDeg || 0),
+      }));
+
+      // 1. Render photorealistic WebGL GLSL Polished-Stone Hearth, Perspective Firebox & Reflections
+      const glCanvas = document.getElementById('glCanvas');
+      if (data && data.fieldRgbaBase64) {
+        window.renderHearthGL(glCanvas, data, sockLayout);
+      }
+
+      // 2. Render photorealistic Evergreen Pine Garland, Glowing Pillar Candles & 3D Woven Wool Stockings
+      const fg = document.getElementById('fgCanvas');
+      const g = fg.getContext('2d');
+
+      // Deterministic PRNG seeded from C++ seedHex so needles/pinecones look organic & crisp
+      let rngState = parseInt((data.seedHex || 'A5C391D2').slice(0, 8), 16) >>> 0;
+      if (rngState === 0) rngState = 1337;
+      function rand() {
+        rngState = (rngState * 1664525 + 1013904223) >>> 0;
+        return rngState / 4294967296;
+      }
+
+      function drawPillarCandle(cx, baseY, w, h) {
+        g.save();
+        // Subtle brass/iron dish under candle
+        g.fillStyle = '#181818';
+        g.beginPath();
+        g.ellipse(cx, baseY, w * 0.72, 3.2, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#d8d8d8';
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.arc(cx, baseY - 0.5, w * 0.55, Math.PI * 1.1, Math.PI * 1.9);
+        g.stroke();
+
+        // Radial warm candlelight bloom behind flame
+        const flameY = baseY - h - 7;
+        const halo = g.createRadialGradient(cx, flameY, 1, cx, flameY, 34);
+        halo.addColorStop(0, 'rgba(255,255,255,0.92)');
+        halo.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+        halo.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = halo;
+        g.beginPath();
+        g.arc(cx, flameY, 34, 0, Math.PI * 2);
+        g.fill();
+
+        // 3D cylindrical shaded wax body with subsurface luminous top!
+        const x0 = cx - w / 2;
+        const y0 = baseY - h;
+        const waxGrad = g.createLinearGradient(x0, y0, x0 + w, y0);
+        waxGrad.addColorStop(0, '#5a5a5a');
+        waxGrad.addColorStop(0.25, '#dcdcdc');
+        waxGrad.addColorStop(0.55, '#ffffff');
+        waxGrad.addColorStop(0.85, '#9e9e9e');
+        waxGrad.addColorStop(1, '#303030');
+
+        g.fillStyle = waxGrad;
+        g.beginPath();
+        g.moveTo(x0, baseY - 1);
+        g.lineTo(x0, y0 + 2);
+        g.quadraticCurveTo(cx, y0 - 2, x0 + w, y0 + 2);
+        g.lineTo(x0 + w, baseY - 1);
+        g.closePath();
+        g.fill();
+
+        // Top translucent wax subsurface glow
+        const subGrad = g.createLinearGradient(cx, y0, cx, y0 + h * 0.55);
+        subGrad.addColorStop(0, 'rgba(255,255,255,0.85)');
+        subGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = subGrad;
+        g.fillRect(x0 + 1, y0, w - 2, h * 0.55);
+
+        // Melted wax rim & subtle drip
+        g.strokeStyle = '#222222';
+        g.lineWidth = 1.1;
+        g.strokeRect(x0, y0 + 1, w, h - 2);
+        g.fillStyle = '#f2f2f2';
+        g.beginPath();
+        g.ellipse(cx, y0 + 2, w * 0.48, 2.3, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Dark wick
+        g.strokeStyle = '#111111';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(cx, y0 + 1);
+        g.lineTo(cx, y0 - 4);
+        g.stroke();
+
+        // Luminous realistic teardrop candle flame
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.moveTo(cx, y0 - 15);
+        g.bezierCurveTo(cx + 5.5, y0 - 9, cx + 4.5, y0 - 3, cx, y0 - 3);
+        g.bezierCurveTo(cx - 4.5, y0 - 3, cx - 5.5, y0 - 9, cx, y0 - 15);
+        g.fill();
+        g.strokeStyle = 'rgba(40,40,40,0.45)';
+        g.lineWidth = 0.9;
+        g.stroke();
+        g.restore();
+      }
+
+      function drawPinecone(cx, cy, scale, angle) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(angle);
+        g.scale(scale, scale);
+        // Overlapping pinecone scales with realistic light & shadow
+        for (let row = -3; row <= 3; row++) {
+          const cols = 4 - Math.abs(row);
+          for (let col = -cols; col <= cols; col++) {
+            const sx = col * 2.4;
+            const sy = row * 2.8;
+            g.fillStyle = (row + col) % 2 === 0 ? '#1e1e1e' : '#4a4a4a';
+            g.beginPath();
+            g.ellipse(sx, sy, 2.8, 2.2, 0, 0, Math.PI * 2);
+            g.fill();
+            g.strokeStyle = '#d4d4d4';
+            g.lineWidth = 0.55;
+            g.beginPath();
+            g.arc(sx, sy - 0.3, 2.0, Math.PI * 1.1, Math.PI * 1.9);
+            g.stroke();
+          }
+        }
+        g.restore();
+      }
+
+      function drawRealisticGarland() {
+        g.save();
+        // Soft shadow of pine garland resting on the top mantel ledge
+        g.fillStyle = 'rgba(0,0,0,0.34)';
+        g.beginPath();
+        g.ellipse(400, 44, 320, 4.5, 0, 0, Math.PI * 2);
+        g.fill();
+
+        // Multi-layered lush evergreen spruce boughs across x = 96..704 (leaving space for pillar candles!)
+        const layers = [
+          { color: '#141414', width: 1.9, len: 16, density: 135, yOff: 1 },
+          { color: '#383838', width: 1.5, len: 14, density: 165, yOff: -1 },
+          { color: '#787878', width: 1.15, len: 12, density: 130, yOff: -2.5 },
+          { color: '#e6e6e6', width: 0.85, len: 9.5, density: 75, yOff: -4 }, // Candle-lit frosted needle tips!
+        ];
+
+        for (const layer of layers) {
+          g.strokeStyle = layer.color;
+          g.lineWidth = layer.width;
+          g.lineCap = 'round';
+          for (let i = 0; i < layer.density; i++) {
+            const t = i / (layer.density - 1);
+            const bx = 98 + t * 604;
+            // Gentle natural draped garland curve resting on mantel
+            const drape = Math.sin(t * Math.PI * 4.0) * 3.5 + Math.cos(t * Math.PI * 2.0) * 2.0;
+            const by = 36 + drape + layer.yOff + (rand() - 0.5) * 7;
+
+            // Fan 3 curved spruce needles from each branch node
+            for (let n = 0; n < 3; n++) {
+              const ang = -Math.PI + rand() * Math.PI * 2.0;
+              const l = layer.len * (0.6 + rand() * 0.65);
+              const ex = bx + Math.cos(ang) * l;
+              const ey = by + Math.sin(ang) * l * 0.68;
+              const mx = (bx + ex) * 0.5 + (rand() - 0.5) * 3;
+              const my = (by + ey) * 0.5 - 2;
+              g.beginPath();
+              g.moveTo(bx, by);
+              g.quadraticCurveTo(mx, my, ex, ey);
+              g.stroke();
+            }
+          }
+        }
+
+        // Textured pinecones nestled naturally in the spruce boughs
+        const coneXs = [156, 286, 400, 514, 644];
+        for (let i = 0; i < coneXs.length; i++) {
+          drawPinecone(coneXs[i], 35 + (i % 2 ? 3 : -1), 0.92, (i % 2 ? 0.35 : -0.35));
+        }
+
+        // Subtle glowing warm fairy lights tucked inside the pine garland!
+        for (let x = 122; x <= 678; x += 46) {
+          const ly = 33 + Math.sin(x * 0.04) * 5;
+          const bloom = g.createRadialGradient(x, ly, 0.5, x, ly, 12);
+          bloom.addColorStop(0, 'rgba(255,255,255,0.98)');
+          bloom.addColorStop(0.4, 'rgba(255,255,255,0.45)');
+          bloom.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = bloom;
+          g.beginPath();
+          g.arc(x, ly, 12, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(x, ly, 2.2, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Paired sculpted pillar candles on left & right ends of the mantelpiece
+        drawPillarCandle(56, 43, 18, 29);
+        drawPillarCandle(86, 43, 15, 20);
+        drawPillarCandle(714, 43, 15, 20);
+        drawPillarCandle(744, 43, 18, 29);
+        g.restore();
+      }
+
+      function traceStockingBody(c) {
+        c.beginPath();
+        c.moveTo(-24, 24);
+        c.lineTo(24, 24);
+        c.lineTo(24, 66);
+        c.bezierCurveTo(24, 78, 41, 83, 44, 95);
+        c.bezierCurveTo(47, 108, 32, 117, 14, 113);
+        c.lineTo(-14, 106);
+        c.bezierCurveTo(-29, 102, -31, 90, -24, 76);
+        c.closePath();
+      }
+
+      function drawKnitPattern(c, pat) {
+        // Authentic macro knitted wool textures with realistic yarn stitch ribs
+        c.save();
+        if (pat === 0) {
+          // Deep charcoal & ivory Scandinavian Fair Isle bands
+          c.fillStyle = '#2c2c2c';
+          c.fillRect(-45, 20, 100, 105);
+          // Horizontal Nordic star & diamond bands
+          c.fillStyle = '#ececec';
+          for (let y = 34; y < 110; y += 24) {
+            c.fillRect(-45, y - 2, 100, 3);
+            c.fillRect(-45, y + 12, 100, 3);
+            for (let x = -34; x <= 46; x += 14) {
+              c.beginPath();
+              c.moveTo(x, y + 1);
+              c.lineTo(x + 5, y + 6);
+              c.lineTo(x, y + 11);
+              c.lineTo(x - 5, y + 6);
+              c.closePath();
+              c.fill();
+            }
+          }
+        } else if (pat === 1) {
+          // Cream-and-slate cozy cable-knit wool!
+          c.fillStyle = '#9a9a9a';
+          c.fillRect(-45, 20, 100, 105);
+          for (let x = -28; x <= 44; x += 14) {
+            // Vertical braided cable columns
+            for (let y = 22; y < 116; y += 10) {
+              c.strokeStyle = '#202020';
+              c.lineWidth = 3.2;
+              c.beginPath();
+              c.moveTo(x - 4, y);
+              c.bezierCurveTo(x + 5, y + 3, x - 5, y + 7, x + 4, y + 10);
+              c.stroke();
+              c.strokeStyle = '#f2f2f2';
+              c.lineWidth = 2.0;
+              c.beginPath();
+              c.moveTo(x - 3, y);
+              c.bezierCurveTo(x + 4, y + 3, x - 4, y + 7, x + 3, y + 10);
+              c.stroke();
+            }
+          }
+        } else if (pat === 2) {
+          // Nordic Selbu snowflake knit on dark wool
+          c.fillStyle = '#1f1f1f';
+          c.fillRect(-45, 20, 100, 105);
+          c.strokeStyle = '#eeeeee';
+          c.lineWidth = 2.0;
+          for (let y = 38; y < 112; y += 22) {
+            for (let x = -24 + ((y / 22) % 2) * 10; x <= 44; x += 20) {
+              c.beginPath();
+              c.moveTo(x - 6, y); c.lineTo(x + 6, y);
+              c.moveTo(x, y - 6); c.lineTo(x, y + 6);
+              c.moveTo(x - 4.2, y - 4.2); c.lineTo(x + 4.2, y + 4.2);
+              c.moveTo(x - 4.2, y + 4.2); c.lineTo(x + 4.2, y - 4.2);
+              c.stroke();
+            }
+          }
+        } else if (pat === 3) {
+          // Highland knitted diagonal herringbone / stripes
+          c.fillStyle = '#404040';
+          c.fillRect(-45, 20, 100, 105);
+          c.strokeStyle = '#efefef';
+          c.lineWidth = 4.5;
+          for (let y = 24; y < 120; y += 16) {
+            c.beginPath();
+            for (let x = -42; x <= 52; x += 14) {
+              c.moveTo(x, y + 6);
+              c.lineTo(x + 7, y);
+              c.lineTo(x + 14, y + 6);
+            }
+            c.stroke();
+          }
+        } else {
+          // Classic heritage striped wool knit with heather texture
+          c.fillStyle = '#5c5c5c';
+          c.fillRect(-45, 20, 100, 105);
+          for (let y = 26; y < 118; y += 15) {
+            c.fillStyle = '#181818';
+            c.fillRect(-45, y, 100, 5);
+            c.fillStyle = '#efefef';
+            c.fillRect(-45, y + 5, 100, 3.5);
+          }
+        }
+
+        // Fine knitted V-stitch micro-texture overlay across the whole wool sock!
+        c.strokeStyle = 'rgba(0,0,0,0.22)';
+        c.lineWidth = 0.8;
+        for (let x = -30; x <= 46; x += 4.5) {
+          c.beginPath();
+          c.moveTo(x, 22);
+          c.lineTo(x, 118);
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function drawRealisticStocking(st) {
+        const yHook = 58;
+        const yTop = 64 + st.dropOffset;
+        const rad = (st.tiltDeg * Math.PI) / 180;
+
+        // Direction toward fire below at (400, 340) -> drives realistic warm firelight under-glow!
+        const toFireX = 400 - st.cx;
+        const fireSide = Math.max(-1, Math.min(1, toFireX / 260));
+
+        g.save();
+        g.translate(st.cx, yTop);
+        g.rotate(rad);
+
+        // Forged brass mantel hook + twisted hanging twine loop
+        g.strokeStyle = '#141414';
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(0, yHook - yTop + 2);
+        g.lineTo(0, 3);
+        g.stroke();
+
+        // Hook medallion on mantel molding
+        const hkGrad = g.createRadialGradient(-1, yHook - yTop - 1, 0.5, 0, yHook - yTop, 5);
+        hkGrad.addColorStop(0, '#ffffff');
+        hkGrad.addColorStop(0.5, '#787878');
+        hkGrad.addColorStop(1, '#121212');
+        g.fillStyle = hkGrad;
+        g.beginPath();
+        g.arc(0, yHook - yTop, 4.6, 0, Math.PI * 2);
+        g.fill();
+
+        // --- STOCKING BODY WITH REAL 3D CYLINDRICAL VOLUME & FIRELIGHT UNDER-GLOW ---
+        g.save();
+        traceStockingBody(g);
+        g.clip();
+
+        drawKnitPattern(g, st.pattern % 5);
+
+        // Soft knitted off-white heel & toe caps
+        g.fillStyle = '#dedede';
+        g.beginPath(); g.arc(-22, 86, 14, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(34, 98, 15.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(20,20,20,0.45)';
+        g.lineWidth = 1.4;
+        g.beginPath(); g.arc(-22, 86, 14, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(34, 98, 15.5, 0, Math.PI * 2); g.stroke();
+
+        // 3D cylindrical fabric wrap shading (rounded leg + shadow under cuff + ankle crease!)
+        const cylGrad = g.createLinearGradient(-30, 60, 44, 60);
+        cylGrad.addColorStop(0.0, 'rgba(0,0,0,0.52)');
+        cylGrad.addColorStop(0.24, 'rgba(0,0,0,0.06)');
+        cylGrad.addColorStop(0.52, 'rgba(255,255,255,0.16)');
+        cylGrad.addColorStop(0.82, 'rgba(0,0,0,0.12)');
+        cylGrad.addColorStop(1.0, 'rgba(0,0,0,0.56)');
+        g.fillStyle = cylGrad;
+        g.fillRect(-45, 22, 100, 100);
+
+        // Contact shadow cast by the plush overhanging cuff onto the upper sock
+        const cuffSh = g.createLinearGradient(0, 26, 0, 40);
+        cuffSh.addColorStop(0, 'rgba(0,0,0,0.62)');
+        cuffSh.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = cuffSh;
+        g.fillRect(-35, 26, 75, 14);
+
+        // REAL WARM UPWARD FIRELIGHT RIM-GLOW illuminating the bottom sole & fire-facing edge!
+        const fireRim = g.createRadialGradient(fireSide * 18, 118, 4, fireSide * 14, 104, 54);
+        fireRim.addColorStop(0, 'rgba(255,255,255,0.68)');
+        fireRim.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+        fireRim.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = fireRim;
+        g.fillRect(-45, 50, 100, 75);
+
+        g.restore();
+
+        // Subtle crisp natural wool silhouette edge (thin & refined, NOT thick cartoon outline!)
+        traceStockingBody(g);
+        g.strokeStyle = '#141414';
+        g.lineWidth = 1.6;
+        g.stroke();
+
+        // --- PLUSH 3D RIBBED WHITE WOOL CUFF WITH CRISP EMBROIDERED NAME ---
+        const cw = 84;
+        const ch = 28;
+        const cx0 = -cw / 2;
+        const cy0 = 0;
+
+        // Soft cuff shadow behind cuff
+        g.fillStyle = 'rgba(0,0,0,0.36)';
+        g.beginPath();
+        g.roundRect(cx0 + 2, cy0 + 3, cw, ch, 5);
+        g.fill();
+
+        // 3D cylindrical ribbed plush wool cuff gradient (bright white center -> subtle gray curved edges)
+        const cuffGrad = g.createLinearGradient(cx0, cy0, cx0 + cw, cy0);
+        cuffGrad.addColorStop(0.0, '#c8c8c8');
+        cuffGrad.addColorStop(0.14, '#f4f4f4');
+        cuffGrad.addColorStop(0.50, '#ffffff');
+        cuffGrad.addColorStop(0.86, '#f2f2f2');
+        cuffGrad.addColorStop(1.0, '#bdbdbd');
+
+        g.save();
+        g.beginPath();
+        g.roundRect(cx0, cy0, cw, ch, 5);
+        g.fillStyle = cuffGrad;
+        g.fill();
+        g.clip();
+
+        // Subtle vertical knit ribbing lines on plush cuff (very delicate so name stays 100% razor-sharp!)
+        g.strokeStyle = 'rgba(0,0,0,0.09)';
+        g.lineWidth = 1;
+        for (let rx = cx0 + 4; rx < cx0 + cw - 2; rx += 4) {
+          g.beginPath();
+          g.moveTo(rx, cy0);
+          g.lineTo(rx, cy0 + ch);
+          g.stroke();
+        }
+        // Subtle top & bottom embroidered stitch hem
+        g.strokeStyle = 'rgba(0,0,0,0.35)';
+        g.setLineDash([2.5, 2]);
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(cx0 + 5, cy0 + 3.5); g.lineTo(cx0 + cw - 5, cy0 + 3.5);
+        g.moveTo(cx0 + 5, cy0 + ch - 3.5); g.lineTo(cx0 + cw - 5, cy0 + ch - 3.5);
+        g.stroke();
+        g.setLineDash([]);
+        g.restore();
+
+        // Crisp cuff border
+        g.beginPath();
+        g.roundRect(cx0, cy0, cw, ch, 5);
+        g.strokeStyle = '#181818';
+        g.lineWidth = 1.8;
+        g.stroke();
+
+        // Ultra-crisp, high-contrast embroidered family name!
+        const nameUpper = String(st.name || '').toUpperCase();
+        const fontSize = nameUpper.length >= 7 ? 13.5 : 15.5;
+        g.fillStyle = '#080808';
+        g.font = `900 ${fontSize}px Georgia, "Times New Roman", serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(nameUpper, 0, cy0 + ch * 0.52);
+
+        g.restore();
+      }
+
+      // Draw lush evergreen garland & glowing candles along mantelpiece
+      drawRealisticGarland();
+
+      // Draw all 5 3D-shaded knitted wool stockings
+      for (const st of sockLayout) {
+        drawRealisticStocking(st);
+      }
+
+      // Subtle architectural inner vignette border
+      g.strokeStyle = '#141414';
+      g.lineWidth = 2.5;
+      g.strokeRect(1.25, 1.25, 797.5, 477.5);
+
+      const ms = Number(data.computeMs || 0).toFixed(1);
+      const namesList = sockLayout.map((s) => s.name).join(' · ');
+      document.getElementById('moodEl').textContent = `${data.mood || 'STONE FIREPLACE'}  ·  ${namesList}`;
+      document.getElementById('metaEl').textContent = `C++17 ${ms}ms · GLSL 3D · #${data.seedHex || '00000000'}`;
+
+      if (window.INKDECK && window.INKDECK.ready) {
+        window.INKDECK.ready();
+      }
+    })();
+  </script>
+</body>
+</html>

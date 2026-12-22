@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Op-Stripe Vector Gallery</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 800px;
+      height: 480px;
+      overflow: hidden;
+      background: #050505;
+      font-family: "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+      position: relative;
+    }
+
+    /* FULL-BLEED 800x480 WEBGL GLSL CANVAS (Crisp 2D Vector SVG + Smoked Liquid Glass Frame) */
+    #glCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 1;
+    }
+
+    /* MATCHING iOS-STYLE SMOKED LIQUID GLASS PILL (nested cleanly in slim upper glass frame) */
+    .seed-pill {
+      position: absolute;
+      top: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      z-index: 3;
+      pointer-events: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Consolas, sans-serif;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: #08080a;
+      border: 1.5px solid #ffffff;
+      border-radius: 999px;
+      padding: 3px 13px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 3px 10px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .seed-pill .sep {
+      display: inline-block;
+      width: 1px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.75);
+    }
+    .seed-pill.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas" width="800" height="480"></canvas>
+  <div class="seed-pill" id="seedPill"><span id="pillStyle">OP-STRIPE</span><span class="sep"></span><span id="pillSeed">SEED #000000</span></div>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+
+      const seedPill = document.getElementById('seedPill');
+      if (cfg.showOverlay === false) {
+        seedPill.classList.add('hidden');
+      } else {
+        const styleName = String(d.familyName || 'Op-Stripe').toUpperCase();
+        const seedShort = String(d.seed || '000000').slice(0, 6).toUpperCase();
+        document.getElementById('pillStyle').textContent = styleName;
+        document.getElementById('pillSeed').textContent = `SEED #${seedShort}`;
+      }
+
+      const glCanvas = document.getElementById('glCanvas');
+      const gl =
+        glCanvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false }) ||
+        glCanvas.getContext('experimental-webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false });
+
+      function finishReady() {
+        if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+      }
+
+      function renderWithLiquidGlass(svgImg) {
+        if (!gl) return finishReady();
+
+        // Rasterize the pure C++17 2D SVG vector art cleanly at 2x native resolution (1600x960)
+        // for razor-sharp supersampled edges inside the clear aperture AND silky glass blur!
+        const texCanvas = document.createElement('canvas');
+        texCanvas.width = 1600;
+        texCanvas.height = 960;
+        const c2d = texCanvas.getContext('2d');
+        c2d.drawImage(svgImg, 0, 0, 1600, 960);
+
+        const VERT = `
+          attribute vec2 aPos;
+          varying vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.0, 1.0);
+          }
+        `;
+
+        const FRAG = `
+          precision highp float;
+          varying vec2 vUv;
+
+          uniform sampler2D uArtTex;
+          uniform vec2 uResolution;
+
+          const float PI = 3.14159265359;
+          const float GOLDEN_ANGLE = 2.399963229728653;
+
+          float evalArt(vec2 uv) {
+            return texture2D(uArtTex, clamp(uv, 0.001, 0.999)).r;
+          }
+
+          float sdRoundedBox(vec2 p, vec2 halfSize, float radius) {
+            vec2 q = abs(p) - halfSize + radius;
+            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+          }
+
+          void main() {
+            vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+            float aspect = uResolution.x / uResolution.y;
+
+            // Identical slim smoked Liquid Glass bezel framing maximum 2D vector art!
+            vec2 centerShift = vec2(0.0, 0.016);
+            vec2 p = (uv - 0.5 - centerShift) * vec2(aspect, 1.0);
+            vec2 innerHalf = vec2(aspect * 0.456, 0.418);
+            float cornerR = 0.068;
+            float d = sdRoundedBox(p, innerHalf, cornerR);
+
+            float sharpLum = evalArt(uv);
+            if (d < -0.018) {
+              gl_FragColor = vec4(vec3(sharpLum), 1.0);
+              return;
+            }
+
+            float glassDepth = clamp((d + 0.010) / 0.088, 0.0, 1.0);
+
+            vec2 eps = vec2(0.004, 0.0);
+            vec2 gradD = normalize(vec2(
+              sdRoundedBox(p + eps.xy, innerHalf, cornerR) - sdRoundedBox(p - eps.xy, innerHalf, cornerR),
+              sdRoundedBox(p + eps.yx, innerHalf, cornerR) - sdRoundedBox(p - eps.yx, innerHalf, cornerR)
+            ));
+
+            // Optical refraction bending the crisp 2D vector stripes smoothly under the curved glass lip!
+            float bendCurve = sin(glassDepth * PI);
+            float refractAmt = 0.024 * bendCurve + 0.012 * glassDepth;
+            vec2 refrUv = uv - gradD * vec2(refractAmt / aspect, refractAmt);
+
+            // 24-tap golden-angle spiral silky frosted glass blur
+            float blurRadius = mix(0.006, 0.048, pow(glassDepth, 0.72));
+            float blurred = 0.0;
+            float weightSum = 0.0;
+            for (int i = 0; i < 24; i++) {
+              float fi = float(i);
+              float t = (fi + 0.5) / 24.0;
+              float r = sqrt(t) * blurRadius;
+              float ang = fi * GOLDEN_ANGLE;
+              vec2 off = vec2(cos(ang) / aspect, sin(ang)) * r;
+              float w = exp(-t * 1.25);
+              blurred += evalArt(refrUv + off) * w;
+              weightSum += w;
+            }
+            blurred /= weightSum;
+
+            // Deep Smoked Obsidian Glass Base
+            float smokeFade = smoothstep(0.0, 0.92, glassDepth);
+            float glassLum = mix(blurred * 0.78, blurred * 0.34 + 0.03, smokeFade);
+
+            vec2 lKey = normalize(vec2(-0.62, -0.78));
+            vec2 lRim = normalize(vec2(0.62, 0.78));
+            float catchKey = pow(max(0.0, dot(-gradD, lKey)), 2.4);
+            float catchRim = pow(max(0.0, dot(-gradD, lRim)), 3.0);
+
+            float diagSheen = pow(max(0.0, 1.0 - abs((uv.x * 0.75 + uv.y * 0.65) - 0.36) * 2.1), 2.5);
+            glassLum += diagSheen * 0.14 * (1.0 - smokeFade * 0.5);
+
+            // 3-layer sculptural glass bevel
+            float innerRecess = exp(-pow((d + 0.006) / 0.012, 2.0)) * 0.32;
+            float crispLip = exp(-pow((d - 0.003) / 0.0045, 2.0));
+            float outerGloss = exp(-pow((d - 0.028) / 0.016, 2.0));
+
+            float frameBlend = smoothstep(-0.018, 0.024, d);
+            float finalLum = mix(sharpLum, glassLum, frameBlend);
+
+            finalLum -= innerRecess * (1.0 - 0.65 * catchKey);
+            finalLum += crispLip * (0.28 + 0.68 * catchKey + 0.42 * catchRim);
+            finalLum += outerGloss * (0.04 + 0.22 * catchKey + 0.14 * catchRim);
+
+            vec2 edge = (uv - 0.5) * 2.0;
+            finalLum *= (1.0 - 0.18 * smoothstep(0.65, 1.5, dot(edge, edge)));
+
+            gl_FragColor = vec4(vec3(clamp(finalLum, 0.0, 1.0)), 1.0);
+          }
+        `;
+
+        function compile(type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            console.error('GLSL error:', gl.getShaderInfoLog(sh));
+          }
+          return sh;
+        }
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texCanvas);
+
+        gl.viewport(0, 0, 800, 480);
+        gl.uniform1i(gl.getUniformLocation(prog, 'uArtTex'), 0);
+        gl.uniform2f(gl.getUniformLocation(prog, 'uResolution'), 800.0, 480.0);
+
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.finish();
+        finishReady();
+      }
+
+      if (d.svgB64) {
+        const img = new Image();
+        img.onload = () => renderWithLiquidGlass(img);
+        img.onerror = (err) => {
+          console.error('Failed to decode SVG artwork:', err);
+          finishReady();
+        };
+        img.src = `data:image/svg+xml;base64,${d.svgB64}`;
+      } else {
+        finishReady();
+      }
+    })();
+  </script>
+</body>
+</html>

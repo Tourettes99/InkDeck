@@ -1,0 +1,113 @@
+{
+  "id": "fox-manga-chronicles",
+  "name": "Fox Manga Chronicles",
+  "description": "A ten-chapter comic with procedural screentones and a new chapter each day.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "threshold",
+  "threshold": 144,
+  "contrast": 1.15,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 2,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "previewChapter": {
+      "type": "select",
+      "label": "Chapter",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Daily strip"
+        },
+        {
+          "value": "1",
+          "label": "Preview chapter 1 — The Cruel Decree"
+        },
+        {
+          "value": "2",
+          "label": "Preview chapter 2 — Oath at Dawn"
+        },
+        {
+          "value": "3",
+          "label": "Preview chapter 3 — Bridge Crossing"
+        },
+        {
+          "value": "4",
+          "label": "Preview chapter 4 — Sworn Ally"
+        },
+        {
+          "value": "5",
+          "label": "Preview chapter 5 — Sacred Relic"
+        },
+        {
+          "value": "6",
+          "label": "Preview chapter 6 — Shadows of the Keep"
+        },
+        {
+          "value": "7",
+          "label": "Preview chapter 7 — The Iron Warden"
+        },
+        {
+          "value": "8",
+          "label": "Preview chapter 8 — Breaching the Wall"
+        },
+        {
+          "value": "9",
+          "label": "Preview chapter 9 — Duel for the Crown"
+        },
+        {
+          "value": "10",
+          "label": "Preview chapter 10 — The Fox King (Finale!)"
+        }
+      ],
+      "help": "Previewing a chapter preserves daily progress."
+    },
+    "screentoneScale": {
+      "type": "select",
+      "label": "Screentone size",
+      "options": [
+        {
+          "value": "fine",
+          "label": "Fine"
+        },
+        {
+          "value": "classic",
+          "label": "Classic (45° dots)"
+        },
+        {
+          "value": "bold",
+          "label": "Bold"
+        }
+      ]
+    },
+    "seed": {
+      "type": "text",
+      "label": "Story seed (optional)",
+      "placeholder": "Leave blank for a new story after the finale"
+    }
+  },
+  "defaultConfig": {
+    "previewChapter": "auto",
+    "screentoneScale": "classic",
+    "seed": ""
+  },
+  "tags": [
+    "art",
+    "manga",
+    "comic",
+    "fox",
+    "medieval",
+    "cpp",
+    "glsl",
+    "js",
+    "offline"
+  ]
+}

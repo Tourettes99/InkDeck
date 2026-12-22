@@ -1,0 +1,58 @@
+{
+  "id": "daily-done-log",
+  "name": "Completed Tasks",
+  "description": "Log completed tasks on your phone and follow your progress on the display.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "threshold",
+  "threshold": 148,
+  "contrast": 1.1,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 15000,
+  "refreshSeconds": 300,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "auto"
+  },
+  "configSchema": {
+    "heading": {
+      "type": "text",
+      "label": "Heading",
+      "placeholder": "COMPLETED TODAY"
+    },
+    "dailyGoal": {
+      "type": "number",
+      "label": "Daily goal (0 for unlimited)",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "help": "Set a goal to show a progress bar."
+    },
+    "customDoneUrl": {
+      "type": "text",
+      "label": "Custom QR link",
+      "placeholder": "Leave blank for the LAN address",
+      "help": "The default uses the local network address of the server."
+    },
+    "emptyPrompt": {
+      "type": "textarea",
+      "label": "Empty state message",
+      "placeholder": "Scan to log your first task."
+    }
+  },
+  "defaultConfig": {
+    "heading": "COMPLETED TODAY",
+    "dailyGoal": 0,
+    "customDoneUrl": "",
+    "emptyPrompt": "Scan the QR code to log your first completed task."
+  },
+  "tags": [
+    "productivity",
+    "qr",
+    "done-log",
+    "interactive",
+    "1bit"
+  ]
+}

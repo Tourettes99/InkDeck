@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Rubber Hose Countdown</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      overflow: hidden;
+      position: relative;
+      font-family: "Arial Black", "Impact", "Segoe UI", sans-serif;
+    }
+    svg#scene {
+      width: 800px;
+      height: 480px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <svg id="scene" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, device: {} };
+      const cfg = ctx.config || {};
+      const dev = ctx.device || {};
+
+      const titleText = String(cfg.title || 'CHRISTMAS EVE COUNTDOWN').toUpperCase();
+      const subtitleText = String(cfg.subtitle || 'DEC 24 AT 18:00 · CHRISTMAS IS COMING!').toUpperCase();
+      const targetHour = Number.isFinite(Number(cfg.targetHour)) ? Number(cfg.targetHour) : 18;
+      const showMinutes = cfg.showMinutes !== false;
+
+      // Calculate live countdown to Christmas Eve (Dec 24 at targetHour:00)
+      const now = new Date();
+      let target = new Date(now.getFullYear(), 11, 24, targetHour, 0, 0, 0);
+      let isChristmasNow = false;
+
+      // Between Dec 24 targetHour and Dec 26 00:00 => celebrate Christmas!
+      const christmasEnd = new Date(now.getFullYear(), 11, 26, 0, 0, 0, 0);
+      if (now >= target && now < christmasEnd) {
+        isChristmasNow = true;
+      } else if (now >= christmasEnd) {
+        target = new Date(now.getFullYear() + 1, 11, 24, targetHour, 0, 0, 0);
+      }
+
+      const diffMs = Math.max(0, target.getTime() - now.getTime());
+      const totalMin = Math.floor(diffMs / 60000);
+      const days = Math.floor(totalMin / (60 * 24));
+      const hours = Math.floor((totalMin % (60 * 24)) / 60);
+      const mins = totalMin % 60;
+
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      // ======================================================================
+      // SVG DEFS: Vintage 1930s ink patterns (stipple, diagonal hatch, stripes)
+      // ======================================================================
+      let svg = `
+        <defs>
+          <pattern id="hatHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+            <rect width="7" height="7" fill="#d8d8d8" />
+            <line x1="0" y1="0" x2="0" y2="7" stroke="#000" stroke-width="2.2" />
+          </pattern>
+          <pattern id="pineDark" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+            <rect width="8" height="8" fill="#141414" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#ffffff" stroke-width="1.3" />
+          </pattern>
+          <pattern id="candyStripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#ffffff" />
+            <rect width="4" height="8" fill="#000000" />
+          </pattern>
+          <pattern id="halftoneBg" width="12" height="12" patternUnits="userSpaceOnUse">
+            <circle cx="3" cy="3" r="0.9" fill="#000" opacity="0.22" />
+            <circle cx="9" cy="9" r="0.9" fill="#000" opacity="0.22" />
+          </pattern>
+          <pattern id="baubleDot" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="#ffffff" />
+            <circle cx="4" cy="4" r="2.2" fill="#000000" />
+          </pattern>
+        </defs>
+
+        <!-- Cream-white 1930s cel backdrop with subtle vintage starburst rays -->
+        <rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+        <rect x="46" y="46" width="708" height="388" rx="18" fill="url(#halftoneBg)" />
+        <rect x="64" y="64" width="672" height="352" rx="14" fill="#ffffff" stroke="#000" stroke-width="2.5" stroke-dasharray="10,6" />
+      `;
+
+      // ======================================================================
+      // 1. HELPER: 1930s PIE-CUT EYES & SMILING RUBBER-HOSE FACE
+      // ======================================================================
+      function drawPieCutFace(cx, cy, scale = 1.0, lookX = 0) {
+        return `
+          <g transform="translate(${cx},${cy}) scale(${scale})">
+            <!-- Left pie-cut eye -->
+            <ellipse cx="-8" cy="-4" rx="5.5" ry="9" fill="#ffffff" stroke="#000" stroke-width="2.2" />
+            <ellipse cx="${-7 + lookX}" cy="-3" rx="3.1" ry="5.5" fill="#000" />
+            <polygon points="${-7 + lookX},-3 ${-2 + lookX},-7 ${-2 + lookX},-1" fill="#ffffff" />
+            <!-- Right pie-cut eye -->
+            <ellipse cx="8" cy="-4" rx="5.5" ry="9" fill="#ffffff" stroke="#000" stroke-width="2.2" />
+            <ellipse cx="${7 + lookX}" cy="-3" rx="3.1" ry="5.5" fill="#000" />
+            <polygon points="${7 + lookX},-3 ${12 + lookX},-7 ${12 + lookX},-1" fill="#ffffff" />
+            <!-- Cheeky cartoon smile -->
+            <path d="M -12 7 Q 0 18 12 7" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M -14 6 Q -11 9 -9 6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" />
+            <path d="M 9 6 Q 11 9 14 6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" />
+          </g>
+        `;
+      }
+
+      // ======================================================================
+      // 2. HELPER: RUBBER HOSE GLOVED HAND & CARTOON SHOE
+      // ======================================================================
+      function drawCartoonGlove(x, y, rotDeg = 0, flipX = 1) {
+        return `
+          <g transform="translate(${x},${y}) scale(${flipX},1) rotate(${rotDeg})">
+            <path d="M -9 -6 C -11 -14 -4 -17 0 -10 C 3 -18 11 -16 9 -7 C 16 -9 18 -1 11 3 C 15 8 10 14 3 10 L -8 10 C -13 10 -14 0 -9 -6 Z"
+                  fill="#ffffff" stroke="#000" stroke-width="2.8" stroke-linejoin="round" />
+            <!-- Classic 3 black glove lines on back of hand -->
+            <line x1="-4" y1="-2" x2="-2" y2="5" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="1" y1="-2" x2="2" y2="5" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="5" y1="-1" x2="5" y2="5" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+          </g>
+        `;
+      }
+
+      function drawCartoonShoe(x, y, flipX = 1) {
+        return `
+          <g transform="translate(${x},${y}) scale(${flipX},1)">
+            <path d="M -10 -4 C -10 -12 4 -12 10 -6 C 22 -4 26 5 22 10 C 16 14 -6 14 -12 10 C -15 7 -13 -1 -10 -4 Z"
+                  fill="#000000" stroke="#000000" stroke-width="2.5" stroke-linejoin="round" />
+            <!-- White cartoon shine on shoe toe -->
+            <ellipse cx="12" cy="1" rx="5" ry="2.4" fill="#ffffff" transform="rotate(-12 12 1)" />
+            <!-- Ankle cuff -->
+            <rect x="-8" y="-11" width="14" height="5" rx="2.5" fill="#ffffff" stroke="#000" stroke-width="2.2" />
+          </g>
+        `;
+      }
+
+      // ======================================================================
+      // 3. HELPER: FLOPPY RUBBER-HOSE SANTA HAT ON TOP OF EACH NUMBER!
+      // ======================================================================
+      function drawSantaHat(cx, topY, scale = 1.0, tiltDeg = -8, flopDir = 1) {
+        return `
+          <g transform="translate(${cx},${topY}) rotate(${tiltDeg}) scale(${flopDir * scale},${scale})">
+            <!-- Floppy hatched cartoon hat cone curving over -->
+            <path d="M -38 2 C -34 -34 -8 -58 24 -50 C 44 -45 54 -28 50 -10 C 42 -20 30 -24 14 -20 C 2 -17 -4 -8 34 2 Z"
+                  fill="url(#hatHatch)" stroke="#000000" stroke-width="3.6" stroke-linejoin="round" />
+            <!-- Dark shadow fold line inside the floppy bend -->
+            <path d="M 10 -22 C 22 -28 34 -26 42 -16" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" />
+            <!-- Fluffy scalloped white fur brim -->
+            <path d="M -44 4 C -48 -8 -34 -14 -24 -8 C -16 -16 -2 -16 6 -8 C 16 -16 32 -14 38 -6 C 46 -8 48 6 38 11 C 28 16 14 14 4 12 C -8 16 -24 16 -36 12 C -43 11 -45 8 -44 4 Z"
+                  fill="#ffffff" stroke="#000000" stroke-width="3.4" stroke-linejoin="round" />
+            <!-- Fluffy pom-pom dangling at tip -->
+            <circle cx="52" cy="-6" r="12" fill="#ffffff" stroke="#000000" stroke-width="3.2" />
+            <path d="M 46 -11 Q 51 -14 55 -10" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+            <!-- Motion lines near pom-pom for bouncy 1930s animation feel -->
+            <path d="M 67 -14 Q 72 -6 68 3" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" />
+            <path d="M 73 -10 Q 77 -5 74 1" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+          </g>
+        `;
+      }
+
+      // ======================================================================
+      // 4. HELPER: LIVING RUBBER-HOSE NUMBER CHARACTER CARD (WITH SANTA HAT!)
+      // ======================================================================
+      function drawRubberHoseDigitGroup(cx, cy, numStr, labelStr, { tilt = -5, flop = 1, pose = 0, big = false } = {}) {
+        const w = big ? 176 : 154;
+        const h = big ? 132 : 122;
+        const left = cx - w / 2;
+        const top = cy - h / 2;
+
+        // Playful rubber-hose arms carefully posed so neighboring gloves NEVER collide!
+        const leftArmPath =
+          pose === 0
+            ? `M ${left + 4} ${cy + 10} C ${left - 28} ${cy + 18} ${left - 36} ${cy - 22} ${left - 20} ${cy - 36}`
+            : pose === 1
+              ? `M ${left + 4} ${cy + 20} C ${left - 18} ${cy + 36} ${left - 26} ${cy + 22} ${left - 20} ${cy + 8}`
+              : `M ${left + 4} ${cy - 6} C ${left - 20} ${cy - 24} ${left - 26} ${cy - 4} ${left - 20} ${cy + 10}`;
+
+        const rightArmPath =
+          pose === 0
+            ? `M ${left + w - 4} ${cy - 6} C ${left + w + 20} ${cy - 24} ${left + w + 26} ${cy - 8} ${left + w + 18} ${cy - 26}`
+            : pose === 1
+              ? `M ${left + w - 4} ${cy + 20} C ${left + w + 18} ${cy + 36} ${left + w + 26} ${cy + 22} ${left + w + 20} ${cy + 8}`
+              : `M ${left + w - 4} ${cy + 10} C ${left + w + 28} ${cy + 18} ${left + w + 36} ${cy - 22} ${left + w + 20} ${cy - 36}`;
+
+        const lHandPos =
+          pose === 0 ? [left - 20, cy - 38, -22] : pose === 1 ? [left - 20, cy + 6, -15] : [left - 20, cy + 12, 18];
+        const rHandPos =
+          pose === 0 ? [left + w + 18, cy - 28, 22] : pose === 1 ? [left + w + 20, cy + 6, 15] : [left + w + 20, cy - 38, 22];
+
+        // Bouncy rubber-hose legs & cartoon shoes
+        const legBaseY = top + h - 2;
+        const shoeY = legBaseY + 34;
+
+        // Place jaunty Santa hats directly perched on each digit's crown (cleanly separated!)
+        const digits = String(numStr).split('');
+        let hatsMarkup = '';
+        if (digits.length === 2) {
+          hatsMarkup += drawSantaHat(cx - (big ? 42 : 38), top + 12, big ? 0.72 : 0.64, -14, -1);
+          hatsMarkup += drawSantaHat(cx + (big ? 42 : 38), top + 12, big ? 0.72 : 0.64, 14, 1);
+        } else {
+          hatsMarkup += drawSantaHat(cx, top + 10, big ? 0.96 : 0.88, tilt, flop);
+        }
+
+        const fontSize = big ? 96 : 86;
+        const pillW = Math.max(96, labelStr.length * 11 + 26);
+
+        return `
+          <g>
+            <!-- Ground cartoon shadow oval -->
+            <ellipse cx="${cx}" cy="${shoeY + 14}" rx="${w * 0.44}" ry="9" fill="#000" opacity="0.18" />
+
+            <!-- Bendy rubber hose legs -->
+            <path d="M ${cx - 26} ${legBaseY} Q ${cx - 38} ${legBaseY + 18} ${cx - 28} ${shoeY}"
+                  fill="none" stroke="#000" stroke-width="7.5" stroke-linecap="round" />
+            <path d="M ${cx + 26} ${legBaseY} Q ${cx + 38} ${legBaseY + 18} ${cx + 28} ${shoeY}"
+                  fill="none" stroke="#000" stroke-width="7.5" stroke-linecap="round" />
+            ${drawCartoonShoe(cx - 30, shoeY + 2, -1)}
+            ${drawCartoonShoe(cx + 30, shoeY + 2, 1)}
+
+            <!-- Bendy rubber hose arms + white gloves -->
+            <path d="${leftArmPath}" fill="none" stroke="#000" stroke-width="6.5" stroke-linecap="round" />
+            <path d="${rightArmPath}" fill="none" stroke="#000" stroke-width="6.5" stroke-linecap="round" />
+            ${drawCartoonGlove(lHandPos[0], lHandPos[1], lHandPos[2], -1)}
+            ${drawCartoonGlove(rHandPos[0], rHandPos[1], rHandPos[2], 1)}
+
+            <!-- Chunky retro cartoon number plaque (rounded bubbly 1930s body) -->
+            <rect x="${left + 5}" y="${top + 6}" width="${w}" height="${h}" rx="28" fill="#000000" />
+            <rect x="${left}" y="${top}" width="${w}" height="${h}" rx="28" fill="#ffffff" stroke="#000000" stroke-width="4.2" />
+
+            <!-- Bold rubber-hose numerals positioned right beneath their Santa hats -->
+            <text x="${cx}" y="${cy + (big ? 24 : 20)}" text-anchor="middle"
+                  font-family="'Arial Black', Impact, sans-serif" font-size="${fontSize}" font-weight="900"
+                  letter-spacing="-2" fill="#000000" stroke="#000000" stroke-width="2"
+                  transform="rotate(${pose === 1 ? 1.5 : -1.5} ${cx} ${cy})">${esc(numStr)}</text>
+
+            <!-- Cute 1930s pie-cut face peeking playfully on the bottom-center of the body -->
+            ${drawPieCutFace(cx, top + h - 22, 0.78, pose === 1 ? -1.5 : 1.5)}
+
+            <!-- Santa hats perched right on top of the numbers! -->
+            ${hatsMarkup}
+
+            <!-- Retro ribbon label pill underneath -->
+            <g transform="translate(${cx},${shoeY + 34})">
+              <rect x="${-pillW / 2}" y="-12" width="${pillW}" height="24" rx="12" fill="#000000" />
+              <text x="0" y="5" text-anchor="middle" font-family="'Arial Black', sans-serif"
+                    font-size="13" font-weight="900" letter-spacing="1.4" fill="#ffffff">${esc(labelStr)}</text>
+            </g>
+          </g>
+        `;
+      }
+
+      // ======================================================================
+      // 5. FESTIVE PINE GARLAND BORDER ALL AROUND THE SCREEN + FAIRY LIGHTS!
+      // ======================================================================
+      function buildGarlandAndLights() {
+        let g = '<g id="garland">';
+
+        // Pine needle tuft helper (layered dark & white ink pine clusters along perimeter)
+        function pineCluster(x, y, angleDeg, scale = 1.0) {
+          return `
+            <g transform="translate(${x},${y}) rotate(${angleDeg}) scale(${scale})">
+              <!-- Outer spiky pine silhouette -->
+              <path d="M -24 0 L -18 -14 L -9 -7 L -10 -20 L 0 -11 L 9 -20 L 10 -7 L 19 -14 L 24 0 L 18 13 L 9 7 L 8 19 L 0 11 L -9 19 L -10 7 L -18 13 Z"
+                    fill="url(#pineDark)" stroke="#000000" stroke-width="2.6" stroke-linejoin="round" />
+              <!-- Crisp white highlight pine needles for vintage cartoon texture -->
+              <line x1="-14" y1="-4" x2="-4" y2="-1" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+              <line x1="0" y1="-12" x2="0" y2="-2" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+              <line x1="14" y1="-4" x2="4" y2="-1" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+            </g>
+          `;
+        }
+
+        // Top & bottom pine garland loops
+        for (let x = 30; x <= 770; x += 34) {
+          const waveT = Math.sin(x * 0.032) * 5;
+          g += pineCluster(x, 22 + waveT, (x % 68 === 0 ? 12 : -10), 1.08);
+          g += pineCluster(x, 458 - waveT, (x % 68 === 0 ? -12 : 10), 1.08);
+        }
+        // Left & right pine garland loops
+        for (let y = 52; y <= 428; y += 34) {
+          const waveS = Math.sin(y * 0.04) * 5;
+          g += pineCluster(22 + waveS, y, 90 + (y % 68 === 0 ? 10 : -10), 1.06);
+          g += pineCluster(778 - waveS, y, -90 + (y % 68 === 0 ? -10 : 10), 1.06);
+        }
+
+        // Woven fairy-light wire cord winding in & out along all 4 sides
+        let topWire = 'M 28 28';
+        let botWire = 'M 28 452';
+        for (let x = 28; x <= 772; x += 48) {
+          topWire += ` Q ${x + 24} 48 ${Math.min(772, x + 48)} 26`;
+          botWire += ` Q ${x + 24} 432 ${Math.min(772, x + 48)} 454`;
+        }
+        let leftWire = 'M 26 32';
+        let rightWire = 'M 774 32';
+        for (let y = 32; y <= 448; y += 52) {
+          leftWire += ` Q 46 ${y + 26} 24 ${Math.min(448, y + 52)}`;
+          rightWire += ` Q 754 ${y + 26} 776 ${Math.min(448, y + 52)}`;
+        }
+
+        for (const dPath of [topWire, botWire, leftWire, rightWire]) {
+          g += `<path d="${dPath}" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />`;
+          g += `<path d="${dPath}" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" />`;
+        }
+
+        // Glowing 1930s C9 Fairy Light Bulbs with sparkle rays (and occasional pie-cut smile!)
+        function drawLightBulb(x, y, angleDeg, smiling = false) {
+          return `
+            <g transform="translate(${x},${y}) rotate(${angleDeg})">
+              <!-- Sparkle glow rays around bulb -->
+              <line x1="0" y1="22" x2="0" y2="30" stroke="#000" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="-13" y1="16" x2="-20" y2="21" stroke="#000" stroke-width="2" stroke-linecap="round" />
+              <line x1="13" y1="16" x2="20" y2="21" stroke="#000" stroke-width="2" stroke-linecap="round" />
+              <line x1="-15" y1="7" x2="-22" y2="7" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+              <line x1="15" y1="7" x2="22" y2="7" stroke="#000" stroke-width="1.8" stroke-linecap="round" />
+              <!-- Socket -->
+              <rect x="-5" y="-5" width="10" height="7" rx="1.5" fill="#000000" />
+              <!-- Teardrop white glowing bulb -->
+              <path d="M -5 2 C -11 7 -11 19 0 21 C 11 19 11 7 5 2 Z"
+                    fill="#ffffff" stroke="#000000" stroke-width="2.8" stroke-linejoin="round" />
+              ${
+                smiling
+                  ? `<circle cx="-3" cy="9" r="1.4" fill="#000" /><circle cx="3" cy="9" r="1.4" fill="#000" /><path d="M -3 13 Q 0 16 3 13" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" />`
+                  : `<path d="M -4 8 Q -3 13 -1 15" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" />`
+              }
+            </g>
+          `;
+        }
+
+        // Top fairy lights (pointing down/angled)
+        const topLights = [96, 192, 288, 384, 480, 576, 672];
+        topLights.forEach((lx, i) => {
+          g += drawLightBulb(lx, 36, (i % 2 === 0 ? -14 : 14), i === 1 || i === 5);
+        });
+        // Bottom fairy lights (pointing up/angled)
+        const botLights = [96, 200, 304, 400, 496, 600, 704];
+        botLights.forEach((lx, i) => {
+          g += drawLightBulb(lx, 444, 180 + (i % 2 === 0 ? 14 : -14), i === 3);
+        });
+        // Side fairy lights
+        for (const ly of [115, 220, 325]) {
+          g += drawLightBulb(36, ly, -82, ly === 220);
+          g += drawLightBulb(764, ly, 82, ly === 220);
+        }
+
+        // Christmas Baubles & Candy Canes tucked into the garland
+        function drawBauble(x, y, r = 13, patterned = false) {
+          return `
+            <g transform="translate(${x},${y})">
+              <rect x="-4" y="${-r - 5}" width="8" height="6" rx="1" fill="#000" />
+              <circle cx="0" cy="0" r="${r}" fill="${patterned ? 'url(#baubleDot)' : '#000000'}" stroke="#000000" stroke-width="2.8" />
+              ${
+                patterned
+                  ? `<circle cx="0" cy="0" r="${r}" fill="none" stroke="#000" stroke-width="2.8" />`
+                  : `<path d="M ${-r * 0.8} 0 Q 0 ${r * 0.45} ${r * 0.8} 0" fill="none" stroke="#ffffff" stroke-width="2.6" />
+                     <circle cx="${-r * 0.35}" cy="${-r * 0.35}" r="3.2" fill="#ffffff" />`
+              }
+            </g>
+          `;
+        }
+
+        function drawCandyCane(x, y, rotDeg) {
+          return `
+            <g transform="translate(${x},${y}) rotate(${rotDeg})">
+              <path d="M 0 18 L 0 -8 C 0 -20 16 -20 16 -8" fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" />
+              <path d="M 0 18 L 0 -8 C 0 -20 16 -20 16 -8" fill="none" stroke="url(#candyStripe)" stroke-width="6.5" stroke-linecap="round" />
+            </g>
+          `;
+        }
+
+        // Ornaments along top, bottom & sides
+        g += drawBauble(144, 30, 12, false);
+        g += drawBauble(336, 26, 13, true);
+        g += drawBauble(528, 28, 12, false);
+        g += drawBauble(722, 34, 12, true);
+        g += drawBauble(148, 452, 12, true);
+        g += drawBauble(352, 454, 13, false);
+        g += drawBauble(548, 452, 12, true);
+        g += drawBauble(652, 454, 12, false);
+        g += drawCandyCane(26, 168, 28);
+        g += drawCandyCane(26, 378, -24);
+        g += drawCandyCane(774, 168, -28);
+        g += drawCandyCane(774, 378, 24);
+
+        // Big bouncy 1930s Christmas Bows in all 4 corners!
+        function drawCornerBow(x, y, rotDeg) {
+          return `
+            <g transform="translate(${x},${y}) rotate(${rotDeg})">
+              <!-- Trailing ribbon tails -->
+              <path d="M -4 6 L -18 32 L -7 26 L -1 34 L 2 8 Z" fill="#ffffff" stroke="#000" stroke-width="2.8" stroke-linejoin="round" />
+              <path d="M 4 6 L 18 32 L 7 26 L 1 34 L -2 8 Z" fill="#ffffff" stroke="#000" stroke-width="2.8" stroke-linejoin="round" />
+              <!-- Left & right plump bow loops -->
+              <path d="M -3 0 C -18 -20 -34 -12 -28 4 C -24 14 -10 12 -3 4 Z" fill="url(#hatHatch)" stroke="#000" stroke-width="3" stroke-linejoin="round" />
+              <path d="M 3 0 C 18 -20 34 -12 28 4 C 24 14 10 12 3 4 Z" fill="url(#hatHatch)" stroke="#000" stroke-width="3" stroke-linejoin="round" />
+              <!-- Center knot -->
+              <circle cx="0" cy="2" r="7.5" fill="#ffffff" stroke="#000" stroke-width="3" />
+            </g>
+          `;
+        }
+        g += drawCornerBow(32, 32, -45);
+        g += drawCornerBow(768, 32, 45);
+        g += drawCornerBow(32, 448, -135);
+        g += drawCornerBow(768, 448, 135);
+
+        g += '</g>';
+        return g;
+      }
+
+      // ======================================================================
+      // 6. RETRO 1930s ARCHED TITLE RIBBON & FLOATING CARTOON STARS/SNOWFLAKES
+      // ======================================================================
+      function drawTitleRibbon() {
+        return `
+          <g transform="translate(400, 96)">
+            <!-- Ribbon ends -->
+            <polygon points="-242,-12 -268,-18 -254,2 -268,20 -240,14" fill="#000000" />
+            <polygon points="242,-12 268,-18 254,2 268,20 240,14" fill="#000000" />
+            <!-- Arched vintage banner body -->
+            <path d="M -246 -18 Q 0 -30 246 -18 L 246 18 Q 0 6 -246 18 Z"
+                  fill="#000000" stroke="#000000" stroke-width="3" stroke-linejoin="round" />
+            <path d="M -240 -13 Q 0 -24 240 -13 L 240 13 Q 0 2 -240 13 Z"
+                  fill="#ffffff" />
+            <text x="0" y="3" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+                  font-size="22" font-weight="900" letter-spacing="1.2" fill="#000000">&#9733; ${esc(titleText)} &#9733;</text>
+          </g>
+        `;
+      }
+
+      function drawCartoonSparkleStar(x, y, s = 1.0) {
+        return `
+          <g transform="translate(${x},${y}) scale(${s})">
+            <path d="M 0 -14 Q 2 -2 14 0 Q 2 2 0 14 Q -2 2 -14 0 Q -2 -2 0 -14 Z"
+                  fill="#ffffff" stroke="#000" stroke-width="2.4" stroke-linejoin="round" />
+          </g>
+        `;
+      }
+
+      // ======================================================================
+      // 7. ASSEMBLE FULL SCENE
+      // ======================================================================
+      svg += drawTitleRibbon();
+
+      // Playful floating 1930s stars around the countdown characters
+      svg += drawCartoonSparkleStar(112, 148, 0.9);
+      svg += drawCartoonSparkleStar(688, 148, 0.9);
+      svg += drawCartoonSparkleStar(102, 338, 0.72);
+      svg += drawCartoonSparkleStar(698, 338, 0.72);
+
+      if (isChristmasNow) {
+        // Special Christmas Eve celebration state!
+        svg += `
+          <g transform="translate(400, 245)">
+            ${drawSantaHat(0, -64, 1.35, -6, 1)}
+            <rect x="-235" y="-56" width="470" height="128" rx="34" fill="#000" transform="translate(6,7)" />
+            <rect x="-235" y="-56" width="470" height="128" rx="34" fill="#fff" stroke="#000" stroke-width="4.5" />
+            <text x="0" y="16" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+                  font-size="48" font-weight="900" fill="#000">MERRY CHRISTMAS!</text>
+            ${drawPieCutFace(0, 46, 0.85, 0)}
+          </g>
+        `;
+      } else if (showMinutes) {
+        // 3 Rubber-hose number buddies: DAYS · HOURS · MINUTES (clean spacing, zero glove overlap!)
+        svg += drawRubberHoseDigitGroup(184, 244, String(days), days === 1 ? 'DAY' : 'DAYS', { tilt: -10, flop: -1, pose: 0 });
+        svg += drawRubberHoseDigitGroup(400, 244, pad2(hours), hours === 1 ? 'HOUR' : 'HOURS', { tilt: -4, flop: 1, pose: 1 });
+        svg += drawRubberHoseDigitGroup(616, 244, pad2(mins), 'MINUTES', { tilt: 6, flop: 1, pose: 2 });
+      } else {
+        // Extra-large 2-buddy layout: DAYS · HOURS
+        svg += drawRubberHoseDigitGroup(274, 242, String(days), days === 1 ? 'DAY' : 'DAYS', { tilt: -8, flop: -1, pose: 0, big: true });
+        svg += drawRubberHoseDigitGroup(526, 242, pad2(hours), hours === 1 ? 'HOUR' : 'HOURS', { tilt: 6, flop: 1, pose: 1, big: true });
+        svg += `<circle cx="400" cy="222" r="8" fill="#ffffff" stroke="#000" stroke-width="3.4" />`;
+        svg += `<circle cx="400" cy="258" r="8" fill="#ffffff" stroke="#000" stroke-width="3.4" />`;
+      }
+
+      // Vintage footer strip tucked neatly above the bottom pine garland
+      const battStr = dev.batteryPct ? ` · BATT ${dev.batteryPct}%` : '';
+      svg += `
+        <g transform="translate(400, 404)">
+          <rect x="-260" y="-12" width="520" height="22" rx="11" fill="#ffffff" stroke="#000" stroke-width="2.2" />
+          <text x="0" y="3" text-anchor="middle" font-family="Consolas, monospace"
+                font-size="11.5" font-weight="900" letter-spacing="0.8" fill="#000000">${esc(subtitleText)}${esc(battStr)}</text>
+        </g>
+      `;
+
+      // Pine garland & glowing fairy lights wrap over the perimeter frame!
+      svg += buildGarlandAndLights();
+
+      document.getElementById('scene').innerHTML = svg;
+      if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+    })();
+  </script>
+</body>
+</html>

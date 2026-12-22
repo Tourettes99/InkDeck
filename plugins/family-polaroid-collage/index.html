@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Family Polaroid Collage</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 800px;
+      height: 480px;
+      overflow: hidden;
+      background: #141418;
+      position: relative;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    }
+
+    /* LAYER 1: GLSL 28-TAP SPIRAL BLURRED SMOKED LIQUID GLASS BACKGROUND (built from all 9 family photos!) */
+    #bgCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 1;
+    }
+
+    /* LAYER 2: 8 WHITE POLAROIDS (flanking 2x2 left + 2x2 right, ZERO overlapping faces!) */
+    .polaroid-wall {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    .polaroid {
+      position: absolute;
+      transform-origin: center center;
+      padding: 6px 6px 24px 6px;
+      border-radius: 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .polaroid.white {
+      background: #fbfbf8;
+      border: 1.5px solid #16161a;
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.58),
+        0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .polaroid .photo-window {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #202024;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+    }
+    .polaroid .photo-window img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 18%;
+      display: block;
+      filter: grayscale(100%) contrast(1.18) brightness(0.96);
+    }
+
+    .polaroid .caption {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 4px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #101014;
+    }
+
+    /* LAYER 3: DEDICATED BLURRED POP-OUT AURA BEHIND THE CENTER BLACK POLAROID! */
+    .popout-blur-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      backdrop-filter: blur(10px) brightness(0.84);
+      -webkit-backdrop-filter: blur(10px) brightness(0.84);
+      -webkit-mask-image: radial-gradient(ellipse 175px 215px at 400px 250px, rgba(0,0,0,1) 42%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0) 100%);
+      mask-image: radial-gradient(ellipse 175px 215px at 400px 250px, rgba(0,0,0,1) 42%, rgba(0,0,0,0.45) 72%, rgba(0,0,0,0) 100%);
+    }
+    .popout-glow {
+      position: absolute;
+      left: 225px;
+      top: 48px;
+      width: 350px;
+      height: 404px;
+      z-index: 11;
+      pointer-events: none;
+      border-radius: 50%;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.24) 48%,
+        rgba(0, 0, 0, 0.35) 72%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      filter: blur(14px);
+    }
+
+    /* LAYER 4: DAILY SPOTLIGHT BLACK POLAROID (CENTER STAGE HERO — 100% POP-OUT!) */
+    .polaroid.black {
+      z-index: 20;
+      background: #09090c;
+      border: 3px solid #ffffff;
+      padding: 10px 10px 36px 10px;
+      border-radius: 5px;
+      box-shadow:
+        0 0 0 2px #000000,
+        0 24px 42px rgba(0, 0, 0, 0.92),
+        0 8px 18px rgba(0, 0, 0, 0.80);
+    }
+    .polaroid.black .photo-window {
+      border: 1.5px solid rgba(255, 255, 255, 0.82);
+    }
+    .polaroid.black .photo-window img {
+      filter: grayscale(100%) contrast(1.22) brightness(0.97);
+    }
+    .polaroid.black .caption {
+      height: 28px;
+      bottom: 4px;
+      font-size: 13.5px;
+      letter-spacing: 0.10em;
+      color: #ffffff;
+    }
+
+    /* MATCHING SLIM TOP-CENTER PILL */
+    .seed-pill {
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      z-index: 30;
+      pointer-events: none;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: #08080a;
+      border: 1.5px solid #ffffff;
+      border-radius: 999px;
+      padding: 4px 15px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 4px 12px rgba(0, 0, 0, 0.82);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .seed-pill .sep {
+      display: inline-block;
+      width: 1px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.75);
+    }
+    .seed-pill.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas" width="800" height="480"></canvas>
+  <div class="polaroid-wall" id="wall"></div>
+  <div class="popout-blur-layer"></div>
+  <div class="popout-glow"></div>
+  <div class="seed-pill" id="seedPill">
+    <span id="pillName">FAMILY</span>
+    <span class="sep"></span>
+    <span id="pillMeta">DAY 1/9</span>
+  </div>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+      const photos = Array.isArray(d.photos) ? d.photos : [];
+
+      function finish() {
+        if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+      }
+
+      const pill = document.getElementById('seedPill');
+      if (cfg.showPill === false) {
+        pill.classList.add('hidden');
+      } else {
+        document.getElementById('pillName').textContent = `★ ${String(d.featuredLabel || 'Family').toUpperCase()}`;
+        document.getElementById('pillMeta').textContent = `DAY ${d.dayInCycle || 1}/${d.totalPhotos || 9}`;
+      }
+
+      // Flanking 8 WHITE Polaroid slots (2x2 Left + 2x2 Right) — ZERO overlapping faces or names!
+      const SIDE_SLOTS = [
+        // Left 2x2 wing
+        { cx:  84, cy: 132, w: 120, h: 146, rot: -4.2 },
+        { cx: 218, cy: 122, w: 116, h: 142, rot:  3.0 },
+        { cx:  90, cy: 344, w: 120, h: 146, rot:  3.4 },
+        { cx: 222, cy: 356, w: 116, h: 142, rot: -3.2 },
+        // Right 2x2 wing
+        { cx: 582, cy: 122, w: 116, h: 142, rot: -3.0 },
+        { cx: 716, cy: 132, w: 120, h: 146, rot:  4.2 },
+        { cx: 578, cy: 356, w: 116, h: 142, rot:  3.2 },
+        { cx: 710, cy: 344, w: 120, h: 146, rot: -3.4 },
+      ];
+
+      // Center-stage hero spotlight for today's random BLACK Polaroid!
+      const HERO_SLOT = { cx: 400, cy: 252, w: 206, h: 252, rot: -1.6 };
+
+      function renderBlurredBackground(loadedImgs) {
+        const bgCanvas = document.getElementById('bgCanvas');
+        const gl =
+          bgCanvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false }) ||
+          bgCanvas.getContext('experimental-webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false });
+        if (!gl) return;
+
+        const mosaic = document.createElement('canvas');
+        mosaic.width = 800;
+        mosaic.height = 480;
+        const mc = mosaic.getContext('2d');
+        const cw = 800 / 3;
+        const ch = 480 / 3;
+        for (let i = 0; i < 9; i++) {
+          const img = loadedImgs[i % loadedImgs.length];
+          if (!img) continue;
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const sc = Math.max(cw / img.width, ch / img.height);
+          const dw = img.width * sc;
+          const dh = img.height * sc;
+          mc.drawImage(img, col * cw + (cw - dw) / 2, row * ch + (ch - dh) / 2, dw, dh);
+        }
+
+        const VERT = `
+          attribute vec2 aPos;
+          varying vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.0, 1.0);
+          }
+        `;
+        const FRAG = `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uTex;
+          uniform vec2 uRes;
+          const float GOLDEN_ANGLE = 2.399963229728653;
+
+          float lumAt(vec2 uv) {
+            vec3 c = texture2D(uTex, clamp(uv, 0.002, 0.998)).rgb;
+            return dot(c, vec3(0.299, 0.587, 0.114));
+          }
+
+          void main() {
+            vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+            float aspect = uRes.x / uRes.y;
+
+            // Rich 28-tap golden-angle spiral smoked Liquid Glass blur behind & between all Polaroids
+            float blurred = 0.0;
+            float wSum = 0.0;
+            for (int i = 0; i < 28; i++) {
+              float fi = float(i);
+              float t = (fi + 0.5) / 28.0;
+              float r = sqrt(t) * 0.072;
+              float ang = fi * GOLDEN_ANGLE;
+              vec2 off = vec2(cos(ang) / aspect, sin(ang)) * r;
+              float w = exp(-t * 1.15);
+              blurred += lumAt(uv + off) * w;
+              wSum += w;
+            }
+            blurred /= wSum;
+
+            float lum = blurred * 0.44 + 0.05;
+            vec2 e = (uv - 0.5) * 2.0;
+            lum *= (1.0 - 0.30 * dot(e, e));
+            gl_FragColor = vec4(vec3(clamp(lum, 0.03, 0.68)), 1.0);
+          }
+        `;
+
+        function compile(type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return sh;
+        }
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mosaic);
+
+        gl.viewport(0, 0, 800, 480);
+        gl.uniform1i(gl.getUniformLocation(prog, 'uTex'), 0);
+        gl.uniform2f(gl.getUniformLocation(prog, 'uRes'), 800.0, 480.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.finish();
+      }
+
+      const esc = (s) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const featured = photos.find((p) => p.isFeatured) || photos[0];
+      const others = photos.filter((p) => p !== featured);
+
+      const wall = document.getElementById('wall');
+      wall.innerHTML = others
+        .slice(0, SIDE_SLOTS.length)
+        .map((p, i) => {
+          const s = SIDE_SLOTS[i];
+          const left = Math.round(s.cx - s.w / 2);
+          const top = Math.round(s.cy - s.h / 2);
+          return `
+            <figure class="polaroid white" style="left:${left}px;top:${top}px;width:${s.w}px;height:${s.h}px;transform:rotate(${s.rot}deg);">
+              <div class="photo-window"><img src="${p.dataUrl}" alt="${esc(p.label)}" /></div>
+              <figcaption class="caption">${esc(p.label)}</figcaption>
+            </figure>
+          `;
+        })
+        .join('');
+
+      if (featured) {
+        const s = HERO_SLOT;
+        const left = Math.round(s.cx - s.w / 2);
+        const top = Math.round(s.cy - s.h / 2);
+        const fig = document.createElement('figure');
+        fig.className = 'polaroid black';
+        fig.style.cssText = `left:${left}px;top:${top}px;width:${s.w}px;height:${s.h}px;transform:rotate(${s.rot}deg);`;
+        fig.innerHTML = `
+          <div class="photo-window"><img src="${featured.dataUrl}" alt="${esc(featured.label)}" /></div>
+          <figcaption class="caption">★ ${esc(featured.label)}</figcaption>
+        `;
+        document.body.appendChild(fig);
+      }
+
+      const imgs = [...document.querySelectorAll('.polaroid img')];
+      let loaded = 0;
+      const doneOne = () => {
+        loaded++;
+        if (loaded >= imgs.length) {
+          renderBlurredBackground(imgs);
+          finish();
+        }
+      };
+      if (imgs.length === 0) return finish();
+      for (const im of imgs) {
+        if (im.complete && im.naturalWidth > 0) doneOne();
+        else {
+          im.addEventListener('load', doneOne, { once: true });
+          im.addEventListener('error', doneOne, { once: true });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

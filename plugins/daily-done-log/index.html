@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Completed Tasks (QR Log)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      display: grid;
+      grid-template-columns: 556px 244px;
+      overflow: hidden;
+      border: 3px solid #000000;
+    }
+
+    /* LEFT MAIN LOG COLUMN */
+    .left-col {
+      border-right: 3px solid #000000;
+      display: grid;
+      grid-template-rows: 62px 1fr 78px;
+      height: 100%;
+    }
+    .top-bar {
+      background: #000000;
+      color: #ffffff;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .top-title {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .top-date {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .count-box {
+      background: #ffffff;
+      color: #000000;
+      padding: 5px 12px;
+      font-family: Consolas, monospace;
+      font-size: 20px;
+      font-weight: 900;
+      border: 2px solid #ffffff;
+    }
+
+    /* Task list area */
+    .tasks-area {
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 9px;
+      overflow: hidden;
+    }
+    .task-item {
+      border-bottom: 2px solid #000000;
+      padding-bottom: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .task-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .task-row {
+      display: grid;
+      grid-template-columns: 24px 48px 1fr auto;
+      align-items: center;
+      gap: 10px;
+    }
+    .rem-line {
+      margin-left: 34px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      overflow: hidden;
+    }
+    .rem-badge {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+      border: 1.5px dashed #000000;
+      padding: 1px 5px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .rem-txt {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chk-box {
+      width: 22px;
+      height: 22px;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .t-time {
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .t-text {
+      font-size: 16.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .t-tag {
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      border: 2px solid #000000;
+      padding: 2px 6px;
+      text-transform: uppercase;
+    }
+    .more-note {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 900;
+      text-align: right;
+      margin-top: 2px;
+    }
+
+    /* Empty state card when 0 tasks logged today */
+    .empty-state {
+      height: 100%;
+      border: 2.5px dashed #000000;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+    .empty-big {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    .empty-sub {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .empty-arrow {
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      font-weight: 900;
+      background: #000000;
+      color: #ffffff;
+      align-self: flex-start;
+      padding: 5px 12px;
+    }
+
+    /* Bottom 7-day bar chart + daily goal progress */
+    .bottom-stats {
+      border-top: 3px solid #000000;
+      padding: 8px 20px;
+      display: grid;
+      grid-template-columns: 1fr 196px;
+      gap: 16px;
+      align-items: center;
+    }
+    .goal-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .goal-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    .goal-track {
+      width: 100%;
+      height: 18px;
+      border: 2.5px solid #000000;
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff,
+        #ffffff 4px,
+        #000000 4px,
+        #000000 5px
+      );
+    }
+    .goal-fill {
+      height: 100%;
+      background: #000000;
+    }
+    .unlimited-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .u-stat {
+      border: 2px solid #000000;
+      padding: 4px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #ffffff;
+    }
+    .u-stat-lbl {
+      font-family: Consolas, monospace;
+      font-size: 9.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .u-stat-val {
+      font-family: Consolas, monospace;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-top: 1px;
+    }
+    .week-bars {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      align-items: end;
+      height: 54px;
+    }
+    .w-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 3px;
+    }
+    .w-bar-wrap {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .w-bar {
+      width: 14px;
+      background: #000000;
+      min-height: 2px;
+    }
+    .w-bar.empty {
+      background: #ffffff;
+      border: 1.5px solid #000000;
+      height: 4px !important;
+    }
+    .w-lbl {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .w-lbl.today {
+      background: #000000;
+      color: #ffffff;
+      padding: 0 3px;
+    }
+
+    /* RIGHT QR COLUMN */
+    .right-col {
+      padding: 18px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      background: repeating-linear-gradient(
+        -45deg,
+        #ffffff 0px,
+        #ffffff 9px,
+        #000000 9px,
+        #000000 10px
+      );
+    }
+    .qr-card {
+      background: #ffffff;
+      border: 3px solid #000000;
+      box-shadow: 5px 5px 0 #000000;
+      padding: 12px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .qr-kicker {
+      background: #000000;
+      color: #ffffff;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      padding: 3px 8px;
+      width: 100%;
+      text-transform: uppercase;
+    }
+    .qr-svg-wrap {
+      width: 174px;
+      height: 174px;
+      background: #ffffff;
+    }
+    .qr-svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: crispEdges;
+    }
+    .qr-cta {
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+    .qr-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .qr-url {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      border-top: 2px solid #000000;
+      padding-top: 6px;
+      width: 100%;
+      word-break: break-all;
+    }
+    .dev-pill {
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      padding: 5px 10px;
+      width: 100%;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+    }
+  </style>
+</head>
+<body>
+  <section class="left-col">
+    <header class="top-bar">
+      <div>
+        <div class="top-title" id="heading">COMPLETED TODAY</div>
+        <div class="top-date" id="todayDate">---</div>
+      </div>
+      <div class="count-box" id="countBox">0 DONE</div>
+    </header>
+
+    <div class="tasks-area" id="tasksArea"></div>
+
+    <footer class="bottom-stats">
+      <div class="goal-wrap" id="goalWrap">
+        <div class="goal-head">
+          <span id="goalLabel">DAILY GOAL: 0%</span>
+          <span id="streakLabel">STREAK: 0 DAYS</span>
+        </div>
+        <div class="goal-track"><div class="goal-fill" id="goalFill" style="width:0%"></div></div>
+      </div>
+      <div class="week-bars" id="weekBars"></div>
+    </footer>
+  </section>
+
+  <aside class="right-col">
+    <div class="qr-card">
+      <div class="qr-kicker">QUICK LOG</div>
+      <div class="qr-svg-wrap" id="qrWrap"></div>
+      <div class="qr-cta">Scan to add</div>
+      <div class="qr-sub">Log a completed task from your phone</div>
+      <div class="qr-url" id="qrUrlText">192.168.1.100:8787/done</div>
+    </div>
+    <div class="dev-pill" id="devMeta">WI-FI SYNC · READY</div>
+  </aside>
+
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const d = ctx.data || {};
+      const dev = ctx.device || {};
+
+      const rawGoal = cfg.dailyGoal === undefined || cfg.dailyGoal === null || cfg.dailyGoal === '' ? 0 : Number(cfg.dailyGoal);
+      const goal = Number.isFinite(rawGoal) && rawGoal > 0 ? Math.floor(rawGoal) : 0;
+      const items = Array.isArray(d.items) ? d.items : [];
+      const count = items.length;
+      const openRestCount = items.filter((it) => Boolean(it.remaining && String(it.remaining).trim())).length;
+      const pct = goal > 0 ? Math.min(100, Math.round((count / goal) * 100)) : 0;
+
+      const now = d.nowIso ? new Date(d.nowIso) : new Date();
+      document.getElementById('heading').textContent = cfg.heading || 'COMPLETED TODAY';
+      document.getElementById('todayDate').textContent = now
+        .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+        .toUpperCase();
+      document.getElementById('countBox').textContent =
+        goal > 0 ? `${count} / ${goal}${count >= goal ? ' ★' : ''}` : `${count} DONE`;
+
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const tasksArea = document.getElementById('tasksArea');
+      if (count === 0) {
+        tasksArea.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-big">Ready for your first win!</div>
+            <div class="empty-sub">${esc(cfg.emptyPrompt || 'Scan to log the tasks you finished today.')}</div>
+            <div class="empty-arrow">SCAN THE QR CODE &rarr;</div>
+          </div>
+        `;
+      } else {
+        // Fit items cleanly into 310px height budget (items with a "LEFT" subline take ~58px, others ~38px)
+        const visible = [];
+        let usedPx = 0;
+        for (const it of items) {
+          const need = it.remaining ? 60 : 38;
+          if (usedPx + need > 296 && visible.length > 0) break;
+          visible.push(it);
+          usedPx += need;
+        }
+        const hiddenCount = items.length - visible.length;
+        tasksArea.innerHTML =
+          visible
+            .map(
+              (it) => `
+              <div class="task-item">
+                <div class="task-row">
+                  <div class="chk-box">&check;</div>
+                  <div class="t-time">${esc(it.time || '')}</div>
+                  <div class="t-text">${esc(it.text || '')}</div>
+                  <div class="t-tag">${esc(it.tag || 'TASK')}</div>
+                </div>
+                ${
+                  it.remaining
+                    ? `<div class="rem-line"><span class="rem-badge">&crarr; LEFT</span><span class="rem-txt">${esc(it.remaining)}</span></div>`
+                    : ''
+                }
+              </div>
+            `
+            )
+            .join('') +
+          (hiddenCount > 0 ? `<div class="more-note">+ ${hiddenCount} more completed today!</div>` : '');
+      }
+
+      const st = Number(d.streak || 0);
+      const last7 = Array.isArray(d.last7) ? d.last7 : [];
+      const weekTotal = last7.reduce((sum, x) => sum + Number(x.count || 0), 0);
+
+      if (goal > 0) {
+        document.getElementById('goalLabel').textContent = `DAILY GOAL: ${pct}% (${count}/${goal})`;
+        document.getElementById('streakLabel').textContent = `STREAK: ${st} ${st === 1 ? 'DAY' : 'DAYS'}`;
+        document.getElementById('goalFill').style.width = `${pct}%`;
+      } else {
+        document.getElementById('goalWrap').innerHTML = `
+          <div class="unlimited-stats">
+            <div class="u-stat">
+              <span class="u-stat-lbl">7 DAYS</span>
+              <span class="u-stat-val">${weekTotal} DONE</span>
+            </div>
+            <div class="u-stat">
+              <span class="u-stat-lbl">STREAK</span>
+              <span class="u-stat-val">${st} ${st === 1 ? 'DAY' : 'DAYS'}</span>
+            </div>
+            <div class="u-stat">
+              <span class="u-stat-lbl">${openRestCount > 0 ? 'REST' : 'LOG'}</span>
+              <span class="u-stat-val">${openRestCount > 0 ? `${openRestCount} OPEN` : 'NO LIMIT'}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // 7-day mini bar chart
+      const maxVal = Math.max(goal > 0 ? goal : 3, ...last7.map((x) => x.count || 0), 1);
+      document.getElementById('weekBars').innerHTML = last7
+        .map((day) => {
+          const hPct = day.count > 0 ? Math.max(16, Math.round((day.count / maxVal) * 100)) : 0;
+          return `
+            <div class="w-col">
+              <div class="w-bar-wrap">
+                <div class="w-bar ${day.count === 0 ? 'empty' : ''}" style="height:${hPct}%"></div>
+              </div>
+              <div class="w-lbl ${day.isToday ? 'today' : ''}">${esc(day.dayLabel)}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      if (d.qrSvg) {
+        document.getElementById('qrWrap').innerHTML = d.qrSvg;
+      }
+      document.getElementById('qrUrlText').textContent = d.shortUrl || '192.168.1.100:8787/done';
+
+      const batt = dev.batteryPct ? `BATT ${dev.batteryPct}%` : 'LOCAL';
+      document.getElementById('devMeta').textContent = `${batt} · ${now.toTimeString().slice(0, 5)}`;
+
+      if (window.INKDECK && window.INKDECK.ready) window.INKDECK.ready();
+    })();
+  </script>
+</body>
+</html>

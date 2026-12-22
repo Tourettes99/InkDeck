@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Generative Julekugler (C++ · GLSL · JS)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 800px;
+      height: 480px;
+      background: #ffffff;
+      color: #000000;
+      font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+      position: relative;
+      overflow: hidden;
+    }
+    #glCanvas {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 1;
+    }
+    svg.overlay {
+      position: absolute;
+      inset: 0;
+      width: 800px;
+      height: 480px;
+      display: block;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Minimalist top bar */
+    .top-header {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .title-pill {
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      box-shadow: 3px 3px 0 #000000;
+      padding: 4px 10px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .stack-pill {
+      background: #000000;
+      color: #ffffff;
+      padding: 5px 10px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* Museum-style bottom shader recipe placard */
+    .tech-bar {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+      z-index: 10;
+      background: #ffffff;
+      border: 2.5px solid #000000;
+      box-shadow: 4px 4px 0 #000000;
+      padding: 7px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      align-items: center;
+      gap: 12px;
+    }
+    .tech-bar.hidden { display: none; }
+    .bauble-tag {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .b-num {
+      background: #000000;
+      color: #ffffff;
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+    .b-name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .seed-meta {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-left: 2px solid #000000;
+      padding-left: 12px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas" width="800" height="480"></canvas>
+
+  <!-- Crisp vector pine boughs, hanging cords, ornate bauble crowns & editorial border -->
+  <svg class="overlay" id="overlaySvg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <header class="top-header">
+    <div class="title-pill" id="titleEl">GENERATIVE ORNAMENTS</div>
+    <div class="stack-pill">C++17 &middot; GLSL &middot; JS</div>
+  </header>
+
+  <footer class="tech-bar" id="techBar">
+    <div class="bauble-tag">
+      <span class="b-num">ORB I</span>
+      <span class="b-name" id="leftName">—</span>
+    </div>
+    <div class="bauble-tag">
+      <span class="b-num">ORB II</span>
+      <span class="b-name" id="rightName">—</span>
+    </div>
+    <div class="seed-meta" id="seedMeta">SEED #--------</div>
+  </footer>
+
+  <script src="shaders.js"></script>
+  <script>
+    (function () {
+      const ctx = window.INKDECK || { config: {}, data: {}, device: {} };
+      const cfg = ctx.config || {};
+      const data = ctx.data || {};
+
+      const title = String(cfg.title || 'GENERATIVE ORNAMENTS').trim() || 'GENERATIVE ORNAMENTS';
+      document.getElementById('titleEl').textContent = title;
+
+      const showTechBar = cfg.showTechBar !== false;
+      document.getElementById('techBar').classList.toggle('hidden', !showTechBar);
+
+      // Two large, balanced hero baubles positioned cleanly between header and placard
+      // Left cx=264 clears the top-left title pill completely so the hanging cord drops freely!
+      const spheres = {
+        left:  { cx: 278, cy: 266, r: 124 },
+        right: { cx: 550, cy: 228, r: 118 },
+      };
+
+      function buildCrownSvg(cx, topY, scale = 1) {
+        const w = 44 * scale;
+        const h = 24 * scale;
+        const x0 = cx - w / 2;
+        const y0 = topY - h + 4;
+        return `
+          <!-- Hanging cord descending cleanly from top edge -->
+          <line x1="${cx}" y1="2" x2="${cx}" y2="${y0 - 11 * scale}" stroke="#000000" stroke-width="2.5"/>
+          <!-- Crisp ribbon bow on cord -->
+          <path d="M ${cx} ${y0 - 26} C ${cx - 20} ${y0 - 38}, ${cx - 24} ${y0 - 17}, ${cx} ${y0 - 22} C ${cx + 24} ${y0 - 17}, ${cx + 20} ${y0 - 38}, ${cx} ${y0 - 26} Z"
+                fill="#ffffff" stroke="#000000" stroke-width="2.2"/>
+          <path d="M ${cx - 2} ${y0 - 22} L ${cx - 10} ${y0 - 11} M ${cx + 2} ${y0 - 22} L ${cx + 10} ${y0 - 11}" stroke="#000000" stroke-width="2"/>
+          <circle cx="${cx}" cy="${y0 - 24}" r="3.6" fill="#000000"/>
+          <!-- Hanging eyelet ring -->
+          <circle cx="${cx}" cy="${y0 - 6 * scale}" r="${7 * scale}" fill="none" stroke="#000000" stroke-width="2.6"/>
+          <!-- Fluted metallic crown cap -->
+          <path d="M ${x0 + 4} ${y0} L ${x0 + w - 4} ${y0} L ${x0 + w} ${y0 + h} Q ${cx} ${y0 + h + 7} ${x0} ${y0 + h} Z"
+                fill="#e6e6e6" stroke="#000000" stroke-width="2.6"/>
+          <!-- Scalloped crown ribs -->
+          <line x1="${cx - 12 * scale}" y1="${y0 + 1}" x2="${cx - 14 * scale}" y2="${y0 + h}" stroke="#000000" stroke-width="1.6"/>
+          <line x1="${cx}" y1="${y0 + 1}" x2="${cx}" y2="${y0 + h + 2}" stroke="#000000" stroke-width="1.6"/>
+          <line x1="${cx + 12 * scale}" y1="${y0 + 1}" x2="${cx + 14 * scale}" y2="${y0 + h}" stroke="#000000" stroke-width="1.6"/>
+          <!-- Collar band -->
+          <rect x="${x0 + 2}" y="${y0 - 3}" width="${w - 4}" height="5" fill="#000000"/>
+        `;
+      }
+
+      function buildPineCorner(side) {
+        const flip = side === 'right' ? 'transform="translate(800,0) scale(-1,1)"' : '';
+        const needles = [];
+        // Organic spruce bough curving cleanly below the top header (y=72..92) with fine pine needles
+        for (let i = 0; i < 11; i++) {
+          const t = i / 10;
+          const x = 6 + t * 116;
+          const y = 74 + Math.sin(t * 2.2) * 10 + t * 16;
+          needles.push(`<line x1="${x}" y1="${y}" x2="${x - 8}" y2="${y - 14}" stroke="#000000" stroke-width="1.8"/>`);
+          needles.push(`<line x1="${x}" y1="${y}" x2="${x + 9}" y2="${y - 12}" stroke="#000000" stroke-width="1.8"/>`);
+          needles.push(`<line x1="${x}" y1="${y}" x2="${x - 6}" y2="${y + 15}" stroke="#000000" stroke-width="1.8"/>`);
+          needles.push(`<line x1="${x}" y1="${y}" x2="${x + 10}" y2="${y + 13}" stroke="#000000" stroke-width="1.8"/>`);
+        }
+        return `
+          <g ${flip}>
+            <path d="M 2 72 Q 62 82 124 92" fill="none" stroke="#000000" stroke-width="2.6"/>
+            ${needles.join('')}
+            <circle cx="48" cy="78" r="3.2" fill="#000000"/>
+            <circle cx="56" cy="83" r="3.2" fill="#000000"/>
+            <circle cx="51" cy="86" r="2.8" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+          </g>
+        `;
+      }
+
+      function buildSparkle(x, y, size) {
+        return `<path d="M ${x} ${y - size} Q ${x} ${y} ${x + size} ${y} Q ${x} ${y} ${x} ${y + size} Q ${x} ${y} ${x - size} ${y} Q ${x} ${y} ${x} ${y - size} Z" fill="#000000"/>`;
+      }
+
+      const svg = document.getElementById('overlaySvg');
+      svg.innerHTML = `
+        <!-- Clean editorial frame -->
+        <rect x="2" y="2" width="796" height="476" fill="none" stroke="#000000" stroke-width="3"/>
+        ${buildPineCorner('left')}
+        ${buildPineCorner('right')}
+        ${buildCrownSvg(spheres.left.cx, spheres.left.cy - spheres.left.r, 1.04)}
+        ${buildCrownSvg(spheres.right.cx, spheres.right.cy - spheres.right.r, 0.98)}
+        ${buildSparkle(74, 152, 9)}
+        ${buildSparkle(406, 128, 11)}
+        ${buildSparkle(728, 344, 10)}
+        ${buildSparkle(404, 372, 7)}
+        ${buildSparkle(84, 376, 6)}
+      `;
+
+      // Render WebGL GLSL 3D Baubles using C++17 procedural texture & genomes
+      const canvas = document.getElementById('glCanvas');
+      if (data && data.left && data.right && data.fieldRgbaBase64) {
+        window.renderGenerativeBaublesGL(canvas, data, spheres);
+        document.getElementById('leftName').textContent = data.left.name || data.left.key;
+        document.getElementById('rightName').textContent = data.right.name || data.right.key;
+        const ms = Number(data.computeMs || 0).toFixed(1);
+        document.getElementById('seedMeta').textContent = `SEED #${data.seedHex || '00000000'} · C++ ${ms}ms`;
+      }
+
+      if (window.INKDECK && window.INKDECK.ready) {
+        window.INKDECK.ready();
+      }
+    })();
+  </script>
+</body>
+</html>

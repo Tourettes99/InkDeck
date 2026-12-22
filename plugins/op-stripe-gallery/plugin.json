@@ -1,0 +1,90 @@
+{
+  "id": "op-stripe-gallery",
+  "name": "Op-Stripe Vector Gallery",
+  "description": "Five series of optical art drawn with vector stripes.",
+  "version": "1.0.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "floyd-4gray",
+  "threshold": 144,
+  "contrast": 1.12,
+  "gamma": 1.0,
+  "sharpen": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 18000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 1,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "family": {
+      "type": "select",
+      "label": "Series",
+      "options": [
+        {
+          "value": "random",
+          "label": "Mix all five series"
+        },
+        {
+          "value": "harmonic-wave",
+          "label": "Harmonic Wave"
+        },
+        {
+          "value": "orbital-lens",
+          "label": "Orbital Lens"
+        },
+        {
+          "value": "diagonal-prism",
+          "label": "Diagonal Prism"
+        },
+        {
+          "value": "horizon-echo",
+          "label": "Horizon Echo"
+        },
+        {
+          "value": "folded-ribbon",
+          "label": "Folded Ribbon"
+        }
+      ],
+      "help": "Rotate through all five series or choose one."
+    },
+    "showOverlay": {
+      "type": "boolean",
+      "label": "Show seed",
+      "help": "Turn off for edge-to-edge artwork."
+    },
+    "cacheMinutes": {
+      "type": "number",
+      "label": "New artwork every (minutes)",
+      "min": 5,
+      "max": 1440,
+      "step": 5,
+      "help": "Defaults to one hour."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Fixed seed (optional)",
+      "placeholder": "Leave blank for random artwork",
+      "help": "Enter a hex seed to revisit a piece."
+    }
+  },
+  "defaultConfig": {
+    "family": "random",
+    "showOverlay": true,
+    "cacheMinutes": 60,
+    "seed": ""
+  },
+  "tags": [
+    "art",
+    "gallery",
+    "stripes",
+    "op-art",
+    "vector",
+    "svg",
+    "cpp",
+    "glsl",
+    "2bit"
+  ]
+}
