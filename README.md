@@ -67,7 +67,7 @@ flowchart LR
         W["Wi-Fi Wake\n(Timer or GPIO 2 Button)"] --> D["HTTP Sync\n/api/device/next"]
         D --> V["Verify Header + CRC32\nSkip if SHA-256 unchanged"]
         V --> R["Radio OFF → Stream 2 Bitplanes\n(100-byte stack row buffer)"]
-        R --> EPD["7.5&quot; UC8179 E-Paper\n1-bit / 2-bit 4-Gray"]
+        R --> EPD["7.5-inch UC8179 E-Paper\n1-bit / 2-bit 4-Gray"]
         EPD --> SLP["EPD Deep Sleep (HV OFF)\n→ ESP32-C3 Deep Sleep"]
     end
 
