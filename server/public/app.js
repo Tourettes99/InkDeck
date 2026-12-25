@@ -24,11 +24,26 @@ async function api(method, url, body = null) {
   return data;
 }
 
+const BLANK_EPAPER_SVG =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">' +
+      '<rect width="800" height="480" fill="#f4f3ee"/>' +
+      '<rect x="28" y="28" width="744" height="424" rx="18" fill="none" stroke="#141413" stroke-width="3" stroke-dasharray="10 10"/>' +
+      '<text x="400" y="220" text-anchor="middle" font-family="sans-serif" font-size="30" font-weight="800" fill="#141413">Blank Plugin Space</text>' +
+      '<text x="400" y="262" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#52524c">This profile has 0 plugins yet. Push or add plugins here.</text>' +
+    '</svg>'
+  );
+
 function updatePreviewImage() {
-  if (!selectedPluginId) return;
+  const img = document.getElementById('previewImg');
+  if (!selectedPluginId || pluginsList.length === 0) {
+    if (img) img.src = BLANK_EPAPER_SVG;
+    return;
+  }
   const useRaw = document.getElementById('chkRaw').checked;
   const endpoint = useRaw ? 'raw.png' : 'preview.png';
-  document.getElementById('previewImg').src = `/api/plugins/${encodeURIComponent(selectedPluginId)}/${endpoint}?t=${Date.now()}`;
+  img.src = `/api/plugins/${encodeURIComponent(selectedPluginId)}/${endpoint}?t=${Date.now()}`;
 }
 
 function getPrimaryDevice() {
@@ -37,24 +52,24 @@ function getPrimaryDevice() {
 }
 
 const SLEEP_STEPS = [
-  { sec: 20, label: '20 sec', major: true },
-  { sec: 30, label: '30 sec', major: false },
+  { sec: 20, label: '20 sek', major: true },
+  { sec: 30, label: '30 sek', major: false },
   { sec: 60, label: '1 min', major: false },
   { sec: 120, label: '2 min', major: false },
   { sec: 300, label: '5 min', major: true },
   { sec: 600, label: '10 min', major: false },
   { sec: 900, label: '15 min', major: false },
   { sec: 1800, label: '30 min', major: false },
-  { sec: 3600, label: '1 hour', major: true },
-  { sec: 7200, label: '2 hours', major: false },
-  { sec: 10800, label: '3 hours', major: false },
-  { sec: 21600, label: '6 hours', major: false },
-  { sec: 43200, label: '12 hours', major: true },
-  { sec: 86400, label: '1 day', major: false },
-  { sec: 172800, label: '2 days', major: false },
-  { sec: 259200, label: '3 days', major: false },
-  { sec: 432000, label: '5 days', major: false },
-  { sec: 604800, label: '7 days', major: true },
+  { sec: 3600, label: '1 time', major: true },
+  { sec: 7200, label: '2 timer', major: false },
+  { sec: 10800, label: '3 timer', major: false },
+  { sec: 21600, label: '6 timer', major: false },
+  { sec: 43200, label: '12 timer', major: true },
+  { sec: 86400, label: '1 dag', major: false },
+  { sec: 172800, label: '2 dage', major: false },
+  { sec: 259200, label: '3 dage', major: false },
+  { sec: 432000, label: '5 dage', major: false },
+  { sec: 604800, label: '7 dage', major: true },
 ];
 
 let activePowerScope = null; // auto-detected on first load: 'playlist' if active playlist has custom profile, else 'global'
@@ -63,14 +78,14 @@ let powerSaveTimer = null;
 
 function formatSleepLabel(sec) {
   const s = Number(sec || 300);
-  if (s < 60) return `${s} sec`;
+  if (s < 60) return `${s} sek`;
   if (s < 3600) return `${Math.round(s / 60)} min`;
   if (s < 86400) {
     const h = Number((s / 3600).toFixed(1));
-    return `${h} ${h === 1 ? 'hour' : 'hours'}`;
+    return `${h} ${h === 1 ? 'time' : 'timer'}`;
   }
   const d = Number((s / 86400).toFixed(1));
-  return `${d} ${d === 1 ? 'day' : 'days'}`;
+  return `${d} ${d === 1 ? 'dag' : 'dage'}`;
 }
 
 function nearestSleepStepIndex(sec) {
@@ -108,22 +123,22 @@ function getWindowActiveHours(winEnabled, winStart, winEnd) {
  */
 function formatDaysEstimate(days) {
   if (days == null || !Number.isFinite(days)) return '—';
-  if (days < 2) return `${Math.max(1, Math.round(days * 24))} hours`;
-  if (days < 45) return `~${Math.round(days)} days`;
+  if (days < 2) return `${Math.max(1, Math.round(days * 24))} timer`;
+  if (days < 45) return `~${Math.round(days)} dage`;
   const months = Number((days / 30.4).toFixed(1));
-  if (months < 18) return `~${String(months)} months`;
-  return `~1.5+ years`;
+  if (months < 18) return `~${String(months).replace('.', ',')} mdr`;
+  return `~1,5+ år`;
 }
 
-function formatNumber(num, decimals = 1) {
-  return Number(num || 0).toFixed(decimals);
+function formatDaNumber(num, decimals = 1) {
+  return Number(num || 0).toFixed(decimals).replace('.', ',');
 }
 
-function formatShortDate(isoStr) {
+function formatShortDaDate(isoStr) {
   if (!isoStr) return '';
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function estimateBatteryLife(sleepSeconds, winEnabled, winStart, winEnd, currentBattPct = null) {
@@ -145,18 +160,24 @@ function estimateBatteryLife(sleepSeconds, winEnabled, winStart, winEnd, current
 
   const fmtDuration = (days) => formatDaysEstimate(days);
 
-  let rating = { text: 'Frequent updates', cls: 'low' };
-  if (fullDays >= 90) rating = { text: 'Max battery', cls: 'high' };
-  else if (fullDays >= 25) rating = { text: 'Balanced', cls: 'mid' };
+  let rating = { text: 'Høj hyppighed', cls: 'low' };
+  if (fullDays >= 90) rating = { text: 'Maks. batteri', cls: 'high' };
+  else if (fullDays >= 25) rating = { text: 'God balance', cls: 'mid' };
 
   return {
     fullDays,
     fullText: fmtDuration(fullDays),
     remainingText: remainingDays ? fmtDuration(remainingDays) : null,
     curPct,
-    wakesPerDay: wakesPerDay < 1 ? `${(wakesPerDay * 7).toFixed(1)} / week` : `${Math.round(wakesPerDay)} / day`,
+    wakesPerDay: wakesPerDay < 1 ? `${(wakesPerDay * 7).toFixed(1)} / uge` : `${Math.round(wakesPerDay)} / dag`,
     rating,
   };
+}
+
+function setLiveText(el, rawText) {
+  if (!el) return;
+  const finalTxt = window.INKDECK_T ? window.INKDECK_T(rawText) : rawText;
+  if (el.textContent !== finalTxt) el.textContent = finalTxt;
 }
 
 function updateSyncBanner() {
@@ -170,9 +191,9 @@ function updateSyncBanner() {
   if (!dev || !pb) {
     banner.className = 'sync-banner';
     pill.className = 'sync-pill';
-    pill.textContent = 'Waiting for device';
-    textEl.textContent = 'Waiting for your first Wi-Fi sync.';
-    cdEl.textContent = '';
+    setLiveText(pill, 'Afventer enhed');
+    setLiveText(textEl, 'Afventer første Wi-Fi sync fra din TRMNL OG.');
+    setLiveText(cdEl, '');
     return;
   }
 
@@ -190,27 +211,27 @@ function updateSyncBanner() {
     if (secLeft >= 3600) {
       const h = Math.floor(secLeft / 3600);
       const m = Math.floor((secLeft % 3600) / 60);
-      cdText = `Next wake in ${h}h ${String(m).padStart(2, '0')}m`;
+      cdText = `Næste wake om ${h}t ${String(m).padStart(2, '0')}m`;
     } else if (secLeft > 0) {
       const m = Math.floor(secLeft / 60);
       const s = String(secLeft % 60).padStart(2, '0');
-      cdText = `Next wake in ${m}:${s}`;
+      cdText = `Næste wake om ${m}:${s}`;
     } else {
-      cdText = 'Waking and syncing...';
+      cdText = 'Vågner / synker...';
     }
   }
 
   const hintEl = document.getElementById('sleepHint');
   if (hintEl) {
     if (dev.sleepingUntilWindow) {
-      hintEl.textContent = `Sleeping until the next refresh window.`;
+      setLiveText(hintEl, `Strømspare-hvile aktiv udenfor opdateringsspændet — næste opdatering når spændet åbner.`);
     } else if (sleepChanged && deviceSec > configuredSec) {
-      hintEl.innerHTML = `<strong style="color:#92400e">Note:</strong> New sleep interval (<b>${formatSleepLabel(configuredSec)}</b>) saved. The device is still using its previous <b>${formatSleepLabel(deviceSec)}</b> interval. Press <b>the rear button once</b> to apply it now.`;
+      hintEl.innerHTML = `<strong style="color:#92400e">OBS:</strong> Ny søvntid (<b>${formatSleepLabel(configuredSec)}</b>) er gemt, men TRMNL OG sover stadig på sit gamle <b>${formatSleepLabel(deviceSec)}</b> interval. Tryk <b>1x kort på knappen bagpå TRMNL</b> for straks at skifte!`;
     } else if (sleepChanged) {
-      hintEl.textContent = `New sleep interval (${formatSleepLabel(configuredSec)}) takes effect at the next sync.`;
+      setLiveText(hintEl, `Ny søvntid (${formatSleepLabel(configuredSec)}) træder i kraft ved næste synk.`);
     } else {
-      const srcTxt = effProf.source === 'playlist' ? `playlist profile "${effProf.playlistName}"` : 'global profile';
-      hintEl.textContent = `Using ${srcTxt}: ${formatSleepLabel(configuredSec)}${effProf.activeWindowEnabled ? ` (only from ${effProf.windowStart}–${effProf.windowEnd})` : ''}.`;
+      const srcTxt = effProf.source === 'playlist' ? `playlist-profil "${effProf.playlistName}"` : 'generel profil';
+      setLiveText(hintEl, `Bruger ${srcTxt}: ${formatSleepLabel(configuredSec)}${effProf.activeWindowEnabled ? ` (kun kl. ${effProf.windowStart}–${effProf.windowEnd})` : ''}.`);
     }
   }
 
@@ -225,63 +246,63 @@ function updateSyncBanner() {
     const ts = String(pk.durationSeconds % 60).padStart(2, '0');
     banner.className = 'sync-banner queued';
     pill.className = 'sync-pill queued';
-    pill.textContent = pk.startedOnDeviceAt ? `Preview ${mm}:${ss}/${tm}:${ts}` : 'Preview queued';
-    textEl.textContent = pk.startedOnDeviceAt
-      ? `Showing "${pk.pluginName}" for 1 min (refresh every ${pk.stepSeconds}s) → returns to "${pk.previousPluginName}".`
-      : `Preview ready for "${pk.pluginName}" (1 min · 20s counter) → returns to "${pk.previousPluginName}". Press the rear button to start now.`;
-    cdEl.textContent = cdText;
+    setLiveText(pill, pk.startedOnDeviceAt ? `Hurtig visning ${mm}:${ss}/${tm}:${ts}` : '1-min visning i kø');
+    setLiveText(textEl, pk.startedOnDeviceAt
+      ? `Viser "${pk.pluginName}" i 1 min (opdaterer hvert ${pk.stepSeconds}s) → vender tilbage til "${pk.previousPluginName}".`
+      : `Hurtig visning klar for "${pk.pluginName}" (1 min · 20s optæller) → vender tilbage til "${pk.previousPluginName}". Tryk kort på bagknappen for straks-start.`);
+    setLiveText(cdEl, cdText);
     return;
   }
 
   if (isPending) {
     banner.className = 'sync-banner queued';
     pill.className = 'sync-pill queued';
-    pill.textContent = 'Queued';
-    textEl.textContent = sleepChanged && deviceSec > configuredSec
-      ? `Ready for TRMNL OG (${formatSleepLabel(configuredSec)})! Press the rear button to switch now.`
-      : `Ready for TRMNL OG! Press the rear button to switch now (or wait for the next sync).`;
-    cdEl.textContent = cdText;
+    setLiveText(pill, 'Klar i kø');
+    setLiveText(textEl, sleepChanged && deviceSec > configuredSec
+      ? `Klar til TRMNL OG (${formatSleepLabel(configuredSec)})! Tryk kort på bagknappen for straks-skift.`
+      : `Klar til TRMNL OG! Tryk kort på bagknappen for straks-skift (ellers skifter den ved næste synk).`);
+    setLiveText(cdEl, cdText);
   } else if (sleepChanged && deviceSec > configuredSec) {
     banner.className = 'sync-banner queued';
     pill.className = 'sync-pill queued';
-    pill.textContent = `Waiting for ${formatSleepLabel(configuredSec)}`;
-    textEl.textContent = `New sleep interval (${formatSleepLabel(configuredSec)}) saved. Press the rear button to override the previous ${formatSleepLabel(deviceSec)} interval.`;
-    cdEl.textContent = cdText;
+    setLiveText(pill, `Venter på ${formatSleepLabel(configuredSec)}`);
+    setLiveText(textEl, `Ny søvntid (${formatSleepLabel(configuredSec)}) er sat! Tryk kort på bagknappen på TRMNL OG for at vække den fra det gamle ${formatSleepLabel(deviceSec)} sleep.`);
+    setLiveText(cdEl, cdText);
   } else {
     banner.className = 'sync-banner live';
     pill.className = 'sync-pill live';
-    pill.textContent = 'On display';
-    textEl.textContent = `TRMNL OG shows "${dev.displayedPluginName || onScreenId || activeId}" (${formatSleepLabel(deviceSec || configuredSec)}).`;
-    cdEl.textContent = cdText;
+    setLiveText(pill, 'Vises på skærm nu');
+    setLiveText(textEl, `TRMNL OG viser "${dev.displayedPluginName || onScreenId || activeId}" (${formatSleepLabel(deviceSec || configuredSec)}).`);
+    setLiveText(cdEl, cdText);
   }
 }
 
 async function peekPlugin(pluginId, pluginName) {
   try {
-    toast(`Starting a one-minute preview of ${pluginName}...`);
+    toast(`Starter 1 min hurtig visning af ${pluginName}...`);
     await api('POST', `/api/plugins/${encodeURIComponent(pluginId)}/peek`, {
       durationSeconds: 60,
       stepSeconds: 20,
       render: true,
     });
     await refreshAll(true);
-    toast(`${pluginName} ready for 1 min (20s counter)! Press the rear button to preview now.`);
+    toast(`${pluginName} klar i 1 min (20s optæller)! Tryk kort på TRMNL-knappen for straks-visning.`);
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 }
 
 async function activatePlugin(pluginId, pluginName) {
   try {
-    toast(`Switching to ${pluginName}...`);
+    toast(`Skifter til ${pluginName}...`);
     await api('POST', `/api/plugins/${encodeURIComponent(pluginId)}/activate`, {
       refreshMode: 'full',
       render: true,
     });
     await refreshAll(true);
-    toast(`${pluginName} ready! Press the button or wait for the next sync.`);
+    toast(`${pluginName} klar! Tryk kort på TRMNL-knappen eller vent på næste sync.`);
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 }
 
@@ -312,13 +333,13 @@ function renderPlaylistDropdown() {
 
   const scCount = Number(currentStatus?.playback?.schedulesCount || 0);
   if (schedBtn) {
-    schedBtn.textContent = scCount > 0 ? `Schedule (${scCount})` : 'Schedule';
+    schedBtn.textContent = scCount > 0 ? `Planlæg (${scCount})` : 'Planlæg';
   }
   if (bookingBanner) {
     const ab = currentStatus?.playback?.activeBooking;
     if (ab && currentStatus?.playback?.scheduleEnabled) {
       bookingBanner.hidden = false;
-      bookingBanner.textContent = `Active schedule: "${ab.playlistName}" (${ab.summary})`;
+      bookingBanner.textContent = `Aktiv tidsplan nu: "${ab.playlistName}" (${ab.summary})`;
     } else {
       bookingBanner.hidden = true;
     }
@@ -350,9 +371,17 @@ function renderPluginList() {
   const onScreenId = dev?.displayedPluginId || '';
   const pending = currentStatus?.playback?.pendingActivation;
 
-  if (playlist.length === 0) {
+  if (pluginsList.length === 0) {
     emptyBox.hidden = false;
-    emptyBox.innerHTML = `Playlist <strong>${activePl.name}</strong> (id: <code class="mono">${activePl.id}</code>) is empty. Check plugins below to add them to <strong>${activePl.name}</strong>!`;
+    emptyBox.innerHTML = `<strong>This profile starts with a blank plugin view (0 plugins).</strong><br/>Any plugins pushed or created while using this profile are stored privately in its own isolated <code class="mono">plugins/</code> folder and will never appear in other profiles.`;
+    const tEl = document.getElementById('activeTitle');
+    const sEl = document.getElementById('activeStats');
+    if (tEl) tEl.textContent = 'No plugins yet';
+    if (sEl) sEl.textContent = '800×480 | 0 plugins';
+    updatePreviewImage();
+  } else if (playlist.length === 0) {
+    emptyBox.hidden = false;
+    emptyBox.innerHTML = `Playlisten <strong>${activePl.name}</strong> (id: <code class="mono">${activePl.id}</code>) er tom. Sæt kryds ved eksisterende plugins herunder, eller bed mig placere nye plugins i <strong>${activePl.name}</strong>!`;
   } else {
     emptyBox.hidden = true;
   }
@@ -377,7 +406,7 @@ function renderPluginList() {
       addedDivider = true;
       const divLbl = document.createElement('div');
       divLbl.className = 'pl-divider';
-      divLbl.textContent = `Other plugins (outside "${activePl.name}")`;
+      divLbl.textContent = `Øvrige plugins (ikke i "${activePl.name}")`;
       container.appendChild(divLbl);
     }
 
@@ -388,19 +417,19 @@ function renderPluginList() {
     div.className = `plugin-item ${p.isActive ? 'active' : ''}`;
 
     const statusBadge = isQueued
-      ? `<span class="plugin-pill queued">UP NEXT</span>`
+      ? `<span class="plugin-pill queued">NÆSTE PÅ SKÆRM</span>`
       : isOnScreen
-        ? `<span class="plugin-pill onscreen">ON DISPLAY</span>`
+        ? `<span class="plugin-pill onscreen">PÅ SKÆRM NU</span>`
         : '';
 
     const adProfile = p.lastRender?.stats?.adaptive?.profile;
     const shortProfileMap = {
-      TEXT_QR_UI: 'auto · 1-bit text',
+      TEXT_QR_UI: 'auto · 1-bit tekst',
       MANGA_INK: 'auto · 1-bit manga',
       HYBRID_UI_MEDIA: 'auto · 4-gray hybrid',
-      GRAPHIC_VECTOR: 'auto · 4-gray vector',
+      GRAPHIC_VECTOR: 'auto · 4-gray vektor',
       GENERATIVE_SHADER: 'auto · 4-gray shader',
-      PHOTO_PORTRAIT: 'auto · 4-gray photo',
+      PHOTO_PORTRAIT: 'auto · 4-gray foto',
     };
     const modePillTxt = shortProfileMap[adProfile] || `auto · ${p.effective.mode}`;
 
@@ -418,12 +447,12 @@ function renderPluginList() {
       <div class="plugin-controls">
         <label class="pl-check">
           <input type="checkbox" class="chk-pl" ${inPlaylist ? 'checked' : ''} />
-          <span>In "${activePl.name}"</span>
+          <span>Med i "${activePl.name}"</span>
         </label>
         <div class="pl-actions">
-          ${inPlaylist ? `<button class="icon-btn btn-up" title="Move up">&uarr;</button><button class="icon-btn btn-down" title="Move down">&darr;</button>` : ''}
-          <button class="icon-btn btn-peek" title="Preview for one minute with a 20-second counter">1 min</button>
-          <button class="icon-btn show-btn btn-show">${p.isActive ? 'Active' : 'Show now'}</button>
+          ${inPlaylist ? `<button class="icon-btn btn-up" title="Flyt op">&uarr;</button><button class="icon-btn btn-down" title="Flyt ned">&darr;</button>` : ''}
+          <button class="icon-btn btn-peek" title="Hurtig visning i 1 min (opdaterer hvert 20. sek med optæller)">1 min</button>
+          <button class="icon-btn show-btn btn-show">${p.isActive ? 'Aktiv' : 'Vis nu'}</button>
         </div>
       </div>
     `;
@@ -438,8 +467,8 @@ function renderPluginList() {
         await refreshAll(false);
         toast(
           e.target.checked
-            ? `Added ${p.manifest.name} to "${activePl.name}"`
-            : `Removed ${p.manifest.name} from "${activePl.name}"`
+            ? `Tilføjede ${p.manifest.name} til "${activePl.name}"`
+            : `Fjernede ${p.manifest.name} fra "${activePl.name}"`
         );
       } catch (err) {
         e.target.checked = !e.target.checked;
@@ -479,7 +508,7 @@ function buildDynamicConfigForm(plugin) {
   const keys = [...new Set([...Object.keys(schema), ...Object.keys(draftConfig)])];
 
   if (keys.length === 0) {
-    container.innerHTML = '<div class="small-note">No extra settings for this plugin.</div>';
+    container.innerHTML = '<div class="small-note">Dette plugin har ingen ekstra konfigurationsfelter.</div>';
     syncJsonTextareaFromDraft();
     return;
   }
@@ -537,7 +566,7 @@ function buildDynamicConfigForm(plugin) {
         <label>${labelText}</label>
         <div class="city-search-row">
           <input type="text" data-cfg-key="${key}" value="${String(val ?? '').replace(/"/g, '&quot;')}" placeholder="${def.placeholder || ''}" />
-          <button type="button" class="btn small btn-geo">Find city</button>
+          <button type="button" class="btn small btn-geo">Find by</button>
         </div>
         <div class="geo-results"></div>
         ${def.help ? `<div class="field-help">${def.help}</div>` : ''}
@@ -551,11 +580,11 @@ function buildDynamicConfigForm(plugin) {
       const doLookup = async () => {
         const q = inp.value.trim();
         if (!q) return;
-        geoBox.innerHTML = '<div class="field-help">Searching...</div>';
+        geoBox.innerHTML = '<div class="field-help">Søger efter by...</div>';
         try {
           const r = await api('GET', `/api/geocode?q=${encodeURIComponent(q)}`);
           if (!r.results.length) {
-            geoBox.innerHTML = '<div class="field-help">No city found. Try another name.</div>';
+            geoBox.innerHTML = '<div class="field-help">Ingen by fundet — prøv et andet navn.</div>';
             return;
           }
           geoBox.innerHTML = '';
@@ -580,12 +609,12 @@ function buildDynamicConfigForm(plugin) {
               syncField('longitude', item.longitude);
               syncField('timezone', item.timezone);
               syncJsonTextareaFromDraft();
-              toast(`Selected ${item.name} — click "Save & refresh".`);
+              toast(`Valgte ${item.name} — klik "Gem & Opdatér Skærm"!`);
             });
             geoBox.appendChild(btn);
           }
         } catch (err) {
-          geoBox.innerHTML = `<div class="field-help">Search failed: ${err.message}</div>`;
+          geoBox.innerHTML = `<div class="field-help">Søgning fejlede: ${err.message}</div>`;
         }
       };
       row.querySelector('.btn-geo').addEventListener('click', doLookup);
@@ -678,25 +707,25 @@ function populateTuningForm(force = false) {
   if (adBox) {
     if (ad) {
       const profileLabels = {
-        TEXT_QR_UI: 'Text / QR / UI',
+        TEXT_QR_UI: 'Tekst / QR / UI',
         MANGA_INK: 'Manga / Screentone',
-        HYBRID_UI_MEDIA: 'Hybrid UI + image',
-        GRAPHIC_VECTOR: 'Vector / graphics',
-        GENERATIVE_SHADER: 'Generative shader',
-        PHOTO_PORTRAIT: 'Photo / portrait',
+        HYBRID_UI_MEDIA: 'Hybrid UI + Billede/Art',
+        GRAPHIC_VECTOR: 'Vektor / Grafik',
+        GENERATIVE_SHADER: 'Generativ Shader',
+        PHOTO_PORTRAIT: 'Foto / Portræt',
       };
       const lbl = profileLabels[ad.profile] || ad.profile;
       const shadesTxt = ad.bpp === 1
-        ? '1-bit (2 shades)'
-        : `2-bit (4 physical · ~${ad.perceivedShades} perceived shades)`;
+        ? '1-bit (2 skarpe nuancer)'
+        : `2-bit (4 fysiske · ~${ad.perceivedShades} oplevede gråtoner)`;
       adBox.innerHTML =
-        `<strong>Auto profile:</strong> ${lbl} (${ad.confidence}% confidence)<br>` +
-        `<strong>Shades:</strong> ${shadesTxt}<br>` +
-        `<strong>Method:</strong> ${ad.algorithm}<br>` +
-        `<strong>C++17 analysis time:</strong> ${ad.elapsedMs} ms · Entropy ${ad.features?.entropy ?? '-'}`;
+        `<strong>Auto-profil:</strong> ${lbl} (${ad.confidence}% sikker)<br>` +
+        `<strong>Nuancer:</strong> ${shadesTxt}<br>` +
+        `<strong>Metode:</strong> ${ad.algorithm}<br>` +
+        `<strong>C++17 analysetid:</strong> ${ad.elapsedMs} ms · Entropi ${ad.features?.entropy ?? '-'}`;
     } else {
       adBox.textContent =
-        'Automatic processing will select shades and dithering at the next render.';
+        'Automatisk C++17 motor aktiv — analyserer næste render og vælger selv bedste nuancer og fejlspredning.';
     }
   }
   document.getElementById('inpPluginRefresh').value = p.effective.refreshSeconds;
@@ -708,18 +737,18 @@ function renderDeviceTelemetry() {
   const el = document.getElementById('deviceInfo');
   const d = getPrimaryDevice();
   if (!d) {
-    const lan = currentStatus?.server?.lanUrls?.[0]?.url || 'LAN disabled. Set INKDECK_HOST to 0.0.0.0 on a trusted network.';
-    el.innerHTML = `<div style="grid-column:1/-1;color:#666">Waiting for the first sync.<br>Device server URL: <code class="mono">${lan}</code></div>`;
+    const lan = currentStatus?.server?.lanUrls?.[0]?.url || 'http://192.168.x.x:8787';
+    el.innerHTML = `<div style="grid-column:1/-1;color:#666">Afventer første sync fra TRMNL OG.<br>Server URL til enhed: <code class="mono">${lan}</code></div>`;
     return;
   }
   const rows = [
-    ['Device', `${d.deviceName || 'InkDeck-OG'} (${d.deviceId})`],
-    ['On display', d.displayedPluginName || d.displayedPluginId || '-'],
-    ['Battery', `${d.batteryPct ?? '?'}% (${d.batteryMv ?? '?'} mV)`],
+    ['Enhed', `${d.deviceName || 'InkDeck-OG'} (${d.deviceId})`],
+    ['På skærm nu', d.displayedPluginName || d.displayedPluginId || '-'],
+    ['Batteri', `${d.batteryPct ?? '?'}% (${d.batteryMv ?? '?'} mV)`],
     ['Wi-Fi RSSI', `${d.rssi ?? '?'} dBm`],
-    ['Sync-interval', `${d.sleepSeconds ?? '?'} sec`],
+    ['Sync-interval', `${d.sleepSeconds ?? '?'} sek`],
     ['Total refreshes', `${d.totalRefreshes ?? 0} (fast streak: ${d.fastStreak ?? 0})`],
-    ['Last sync', d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleTimeString('en-GB') : '-'],
+    ['Sidste sync', d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleTimeString('da-DK') : '-'],
   ];
   el.innerHTML = rows
     .map(([k, v]) => `<div class="kv-k">${k}</div><div class="kv-v mono">${v}</div>`)
@@ -741,7 +770,7 @@ function renderSleepTicks(activeIdx) {
       tick.addEventListener('click', () => {
         document.getElementById('rngSleep').value = String(idx);
         updatePowerSummaryUI();
-        commitPowerProfile(`Sleep interval set to ${st.label}`);
+        commitPowerProfile(`Søvntid sat til ${st.label}`);
       });
       wrap.appendChild(tick);
     });
@@ -769,12 +798,12 @@ function updatePowerSummaryUI() {
   const box = document.getElementById('batterySummaryBox');
   box.innerHTML = `
     <div>
-      <strong>Est. battery life: ${est.fullText}</strong>
+      <strong>Est. batteri: ${est.fullText}</strong>
       <span class="batt-tag ${est.rating.cls}">${est.rating.text}</span>
     </div>
     <div class="small-note" style="margin-top:3px">
-      ${est.remainingText ? `At the current ${est.curPct}% battery: <strong>${est.remainingText}</strong> &bull; ` : ''}
-      About <strong>${est.wakesPerDay}</strong> syncs${winEnabled ? ` (only from ${winStart}–${winEnd})` : ''}
+      ${est.remainingText ? `Med nuværende ${est.curPct}% batteri: <strong>${est.remainingText}</strong> &bull; ` : ''}
+      Ca. <strong>${est.wakesPerDay}</strong> synk${winEnabled ? ` (kun kl. ${winStart}–${winEnd})` : ''}
     </div>
   `;
 
@@ -782,8 +811,8 @@ function updatePowerSummaryUI() {
   if (winEnabled && base24.fullDays > 0) {
     const pctGain = Math.round(((est.fullDays - base24.fullDays) / base24.fullDays) * 100);
     gainEl.textContent = pctGain > 2
-      ? `Saving power! +${pctGain}% more battery life than 24-hour updates.`
-      : `Sleeping outside ${winStart}–${winEnd}.`;
+      ? `Sparer strøm! +${pctGain}% længere batteritid end 24-timers opdatering.`
+      : `Enheden hviler udenfor kl. ${winStart}–${winEnd}.`;
   } else {
     gainEl.textContent = '';
   }
@@ -805,8 +834,8 @@ function showSleepHoverTooltip(idx) {
   const clampedPct = Math.max(16, Math.min(84, pctPos));
   tip.style.left = `${clampedPct}%`;
   tip.innerHTML = `
-    <div><strong>${step.label}</strong> &middot; Battery: <strong>${est.fullText}</strong></div>
-    <div class="tip-sub">${est.remainingText ? `Now (${est.curPct}%): ${est.remainingText} &middot; ` : ''}${est.wakesPerDay} &middot; ${est.rating.text}</div>
+    <div><strong>${step.label}</strong> &middot; Batteri: <strong>${est.fullText}</strong></div>
+    <div class="tip-sub">${est.remainingText ? `Nu (${est.curPct}%): ${est.remainingText} &middot; ` : ''}${est.wakesPerDay} &middot; ${est.rating.text}</div>
   `;
   tip.hidden = false;
 }
@@ -828,12 +857,12 @@ function formatPlaylistPowerSummary(pl) {
   const p = pl?.powerProfile;
   if (p && p.enabled) {
     const sleepTxt = formatSleepLabel(p.sleepSeconds);
-    const winTxt = p.activeWindowEnabled ? ` · ${p.windowStart || '07:00'}–${p.windowEnd || '22:00'}` : '';
-    return { isCustom: true, text: `Custom profile: ${sleepTxt}${winTxt}` };
+    const winTxt = p.activeWindowEnabled ? ` · kl. ${p.windowStart || '07:00'}–${p.windowEnd || '22:00'}` : '';
+    return { isCustom: true, text: `Egen profil: ${sleepTxt}${winTxt}` };
   }
   const sleepTxt = formatSleepLabel(g.sleepSeconds);
-  const winTxt = g.activeWindowEnabled ? ` · ${g.windowStart || '07:00'}–${g.windowEnd || '22:00'}` : '';
-  return { isCustom: false, text: `Global profile: ${sleepTxt}${winTxt}` };
+  const winTxt = g.activeWindowEnabled ? ` · kl. ${g.windowStart || '07:00'}–${g.windowEnd || '22:00'}` : '';
+  return { isCustom: false, text: `Generel profil: ${sleepTxt}${winTxt}` };
 }
 
 function openPowerEditorForPlaylist(playlistId) {
@@ -853,7 +882,7 @@ function openPowerEditorForPlaylist(playlistId) {
     openPowerEditorForPlaylist._t = setTimeout(() => card.classList.remove('power-card-flash'), 1400);
   }
   const pl = getSelectedPowerPlaylistObj();
-  toast(`Editing power profile for "${pl.name}"`);
+  toast(`Justerer strømprofil for "${pl.name}"`);
 }
 
 function populatePowerUI(forceSyncInputs = false) {
@@ -872,11 +901,11 @@ function populatePowerUI(forceSyncInputs = false) {
 
   const customCount = pls.filter((x) => x.powerProfile && x.powerProfile.enabled).length;
   document.getElementById('btnScopePlaylist').textContent =
-    customCount > 0 ? `Per playlist (${customCount})` : 'Per playlist';
+    customCount > 0 ? `Per playliste (${customCount})` : 'Per playliste';
 
-  document.getElementById('lblUsePlPower').textContent = `Use a custom power profile for "${targetPl.name}"`;
+  document.getElementById('lblUsePlPower').textContent = `Brug egen strømprofil for "${targetPl.name}"`;
   document.getElementById('powerSourcePill').textContent =
-    eff.source === 'playlist' ? `Active: ${eff.playlistName}` : 'Active: Global';
+    eff.source === 'playlist' ? `Aktiv: ${eff.playlistName}` : 'Aktiv: Generelt';
 
   // Populate the power playlist selector without changing the active display playlist!
   const selPowerPl = document.getElementById('selPowerPlaylist');
@@ -886,12 +915,12 @@ function populatePowerUI(forceSyncInputs = false) {
       const opt = document.createElement('option');
       opt.value = pl.id;
       const tags = [];
-      if (pl.id === activePl.id) tags.push('active now');
-      if (bookedIds.has(pl.id)) tags.push('booked');
+      if (pl.id === activePl.id) tags.push('aktiv nu');
+      if (bookedIds.has(pl.id)) tags.push('booket');
       if (pl.powerProfile && pl.powerProfile.enabled) {
-        tags.push(`custom: ${formatSleepLabel(pl.powerProfile.sleepSeconds)}`);
+        tags.push(`egen: ${formatSleepLabel(pl.powerProfile.sleepSeconds)}`);
       } else {
-        tags.push('global');
+        tags.push('generel');
       }
       opt.textContent = `${pl.name} (${tags.join(' · ')})`;
       if (pl.id === targetPl.id) opt.selected = true;
@@ -904,13 +933,13 @@ function populatePowerUI(forceSyncInputs = false) {
     const isBooked = bookedIds.has(targetPl.id);
     const isActiveNow = targetPl.id === activePl.id;
     if (isBooked && !isActiveNow) {
-      hintEl.textContent = 'This power profile applies when the booking starts.';
+      hintEl.textContent = 'Booket playliste — strømprofilen træder automatisk i kraft når bookingen bliver aktiv (skifter ikke skærmen nu).';
     } else if (!isActiveNow) {
-      hintEl.textContent = 'Saved settings will apply when the playlist starts.';
+      hintEl.textContent = 'Redigerer uden at skifte skærm — gemmes til når denne playliste vises.';
     } else if (isBooked) {
-      hintEl.textContent = 'Scheduled now. Changes apply at the next sync.';
+      hintEl.textContent = 'Aktiv og booket lige nu — ændringer gælder fra næste sync.';
     } else {
-      hintEl.textContent = 'Active now. Changes apply at the next sync.';
+      hintEl.textContent = 'Aktiv playliste lige nu — ændringer gælder fra næste sync.';
     }
   }
 
@@ -973,72 +1002,72 @@ function renderPowerReportCard() {
 
   modePill.textContent =
     report.mode === 'scheduled'
-      ? '7-day schedule'
-      : 'Active playlist';
+      ? 'Vægtet over 7-dages tidsplan'
+      : 'Baseret på aktiv playliste';
 
   const baseLabel =
     b.mode === 'unoptimized-global-24h'
-      ? `Compared with global settings (${formatSleepLabel(b.sleepSeconds)}) around the clock`
-      : `Compared with 5-minute updates all day`;
+      ? `Sammenlignet med generel (${formatSleepLabel(b.sleepSeconds)}) hele døgnet uden spænd`
+      : `Sammenlignet med standard 5 min hele døgnet`;
   baseNote.textContent = baseLabel;
 
-  // KPI 1: Estimated life
+  // KPI 1: Hvad den vil holde NU
   const hasCur = curPct != null && t.remainingDays != null;
   const nowMain = hasCur ? formatDaysEstimate(t.remainingDays) : formatDaysEstimate(t.fullDays);
-  const emptyDateStr = hasCur ? formatShortDate(t.estimatedEmptyAt) : '';
+  const emptyDateStr = hasCur ? formatShortDaDate(t.estimatedEmptyAt) : '';
   const nowSub1 = hasCur
-    ? `At the current <strong>${curPct}%</strong> battery${emptyDateStr ? ` (until about ${emptyDateStr})` : ''}`
-    : `Full charge (waiting for a battery reading)`;
+    ? `Ved nuværende <strong>${curPct}%</strong> batteri${emptyDateStr ? ` (til ca. ${emptyDateStr})` : ''}`
+    : `Ved fuld opladning (afventer batteri-% fra enhed)`;
   const nowSub2 = hasCur
-    ? `Full charge (100%): <strong>${formatDaysEstimate(t.fullDays)}</strong>`
-    : `2000 mAh Li-ion battery`;
+    ? `Fuld opladning (100%): <strong>${formatDaysEstimate(t.fullDays)}</strong>`
+    : `2000 mAh Li-ion batteri`;
 
-  // KPI 2: Total power usage
+  // KPI 2: Samlet strømforbrug
   const wakesTxt =
     t.wakesPerDay < 1
-      ? `${formatNumber(t.wakesPerDay * 7, 1)} syncs/week`
-      : `~${Math.round(t.wakesPerDay)} syncs/day`;
+      ? `${formatDaNumber(t.wakesPerDay * 7, 1)} synk/uge`
+      : `~${Math.round(t.wakesPerDay)} synk/dag`;
 
-  // KPI 3: Estimated savings
+  // KPI 3: Hvad der er sparet
   const savedMah = Number(t.savedMahPerDay || 0);
   const savedPct = Number(t.savedPct || 0);
   let saveCls = '';
-  let saveMain = '0.0 mAh/day';
-  let saveSub1 = 'No additional savings yet';
-  let saveSub2 = 'Set active hours or a custom profile to save power';
+  let saveMain = '0,0 mAh/dag';
+  let saveSub1 = 'Ingen ekstra besparelse aktiv endnu';
+  let saveSub2 = 'Slå aktivt spænd eller egen profil til for at spare mere';
 
   if (savedMah > 0.05) {
     saveCls = 'saving-good';
-    saveMain = `&minus;${formatNumber(savedMah, 1)} mAh/day <span class="batt-tag high">&minus;${Math.abs(savedPct)}%</span>`;
+    saveMain = `&minus;${formatDaNumber(savedMah, 1)} mAh/dag <span class="batt-tag high">&minus;${Math.abs(savedPct)}%</span>`;
     const extraDaysShow = hasCur && t.extraRemainingDays != null ? t.extraRemainingDays : t.extraFullDays;
     const extraText =
       extraDaysShow >= 1
-        ? `+${formatDaysEstimate(extraDaysShow).replace(/^~/, '')} extra battery life${hasCur ? ` (now)` : ''}`
-        : `+${Math.max(1, Math.round(extraDaysShow * 24))} hours extra battery life`;
-    saveSub1 = `<strong>${extraText}</strong> (at 100%: +${formatDaysEstimate(t.extraFullDays).replace(/^~/, '')})`;
-    saveSub2 = `Before: ${formatNumber(b.mahPerDay, 1)} mAh/day (${formatDaysEstimate(b.fullDays)})`;
+        ? `+${formatDaysEstimate(extraDaysShow).replace(/^~/, '')} ekstra batteritid${hasCur ? ` (nu)` : ''}`
+        : `+${Math.max(1, Math.round(extraDaysShow * 24))} timer ekstra batteritid`;
+    saveSub1 = `<strong>${extraText}</strong> (ved 100%: +${formatDaysEstimate(t.extraFullDays).replace(/^~/, '')})`;
+    saveSub2 = `Før: ${formatDaNumber(b.mahPerDay, 1)} mAh/dag (${formatDaysEstimate(b.fullDays)})`;
   } else if (savedMah < -0.05) {
     saveCls = 'saving-more';
-    saveMain = `+${formatNumber(Math.abs(savedMah), 1)} mAh/day <span class="batt-tag mid">+${Math.abs(savedPct)}%</span>`;
-    saveSub1 = `Faster than the global profile (${formatSleepLabel(b.sleepSeconds)})`;
-    saveSub2 = `Global 24/7 usage would be ${formatNumber(b.mahPerDay, 1)} mAh/day`;
+    saveMain = `+${formatDaNumber(Math.abs(savedMah), 1)} mAh/dag <span class="batt-tag mid">+${Math.abs(savedPct)}%</span>`;
+    saveSub1 = `Hurtigere opdatering end generel profil (${formatSleepLabel(b.sleepSeconds)})`;
+    saveSub2 = `Generel 24/7 ville bruge ${formatDaNumber(b.mahPerDay, 1)} mAh/dag`;
   }
 
   kpiEl.innerHTML = `
     <div class="power-kpi highlight">
-      <span class="power-kpi-label">Estimated life</span>
+      <span class="power-kpi-label">Holder nu</span>
       <div class="power-kpi-val">${nowMain}</div>
       <div class="power-kpi-sub">${nowSub1}</div>
       <div class="power-kpi-sub">${nowSub2}</div>
     </div>
     <div class="power-kpi">
-      <span class="power-kpi-label">Total power usage</span>
-      <div class="power-kpi-val">${formatNumber(t.mahPerDay, 1)} mAh/day</div>
-      <div class="power-kpi-sub"><strong>${formatNumber(t.pctPerDay, 2)}%</strong> battery/day &bull; ${wakesTxt}</div>
-      <div class="power-kpi-sub">Includes deep sleep &amp; self-discharge (1.6 mAh/day)</div>
+      <span class="power-kpi-label">Samlet strømforbrug</span>
+      <div class="power-kpi-val">${formatDaNumber(t.mahPerDay, 1)} mAh/dag</div>
+      <div class="power-kpi-sub"><strong>${formatDaNumber(t.pctPerDay, 2)}%</strong> batteri/dag &bull; ${wakesTxt}</div>
+      <div class="power-kpi-sub">Inkl. deep sleep &amp; selvafladning (1,6 mAh/dag)</div>
     </div>
     <div class="power-kpi ${saveCls}">
-      <span class="power-kpi-label">Savings with these settings</span>
+      <span class="power-kpi-label">Sparet med dine indstillinger</span>
       <div class="power-kpi-val">${saveMain}</div>
       <div class="power-kpi-sub">${saveSub1}</div>
       <div class="power-kpi-sub">${saveSub2}</div>
@@ -1052,39 +1081,39 @@ function renderPowerReportCard() {
     row.className = `pr-row ${pl.isActiveNow ? 'active-row' : ''} ${!isScheduled ? 'idle-row' : ''}`;
 
     const winTxt = pl.profile.activeWindowEnabled
-      ? ` &bull; window ${pl.profile.windowStart}–${pl.profile.windowEnd}`
-      : ' &bull; all day';
+      ? ` &bull; spænd ${pl.profile.windowStart}–${pl.profile.windowEnd}`
+      : ' &bull; hele døgnet';
     const shareTxt = isScheduled
-      ? `${formatNumber(pl.sharePct, 0)}% of the week (${formatNumber(pl.hoursPerDay, 1)} h/day)`
-      : '0% scheduled';
+      ? `${formatDaNumber(pl.sharePct, 0)}% af ugen (${formatDaNumber(pl.hoursPerDay, 1)} t/dag)`
+      : '0% af tidsplanen pt.';
 
     const barWidth = isScheduled ? Math.max(4, Math.min(100, pl.scheduled.powerSharePct)) : 0;
     const barLbl = isScheduled
-      ? `${formatNumber(pl.scheduled.powerSharePct, 0)}% of total usage`
-      : `Alone: ${formatDaysEstimate(pl.standalone.fullDays)}`;
+      ? `${formatDaNumber(pl.scheduled.powerSharePct, 0)}% af samlet forbrug`
+      : `Alene: ${formatDaysEstimate(pl.standalone.fullDays)}`;
 
     const mainMah = isScheduled
-      ? `${formatNumber(pl.scheduled.mahPerDay, 1)} mAh/day`
-      : `${formatNumber(pl.standalone.mahPerDay, 1)} mAh/day*`;
+      ? `${formatDaNumber(pl.scheduled.mahPerDay, 1)} mAh/dag`
+      : `${formatDaNumber(pl.standalone.mahPerDay, 1)} mAh/dag*`;
 
     let subHtml = '';
     if (isScheduled && pl.scheduled.savedMahPerDay > 0.05) {
-      subHtml = `<div class="pr-sub saved">Saved ${formatNumber(pl.scheduled.savedMahPerDay, 1)} mAh/day</div>`;
+      subHtml = `<div class="pr-sub saved">Sparet ${formatDaNumber(pl.scheduled.savedMahPerDay, 1)} mAh/dag</div>`;
     } else if (isScheduled && pl.scheduled.savedMahPerDay < -0.05) {
-      subHtml = `<div class="pr-sub extra">+${formatNumber(Math.abs(pl.scheduled.savedMahPerDay), 1)} mAh/day vs. global</div>`;
+      subHtml = `<div class="pr-sub extra">+${formatDaNumber(Math.abs(pl.scheduled.savedMahPerDay), 1)} mAh/dag vs. generel</div>`;
     } else if (isScheduled) {
-      subHtml = `<div class="pr-sub">Alone: ${formatDaysEstimate(pl.standalone.fullDays)}</div>`;
+      subHtml = `<div class="pr-sub">Alene: ${formatDaysEstimate(pl.standalone.fullDays)}</div>`;
     } else {
-      subHtml = `<div class="pr-sub">*if active full time</div>`;
+      subHtml = `<div class="pr-sub">*hvis den kørte 100%</div>`;
     }
 
     row.innerHTML = `
       <div>
         <div class="pr-name-line">
           <span>${pl.name}</span>
-          ${pl.isActiveNow ? '<span class="plugin-pill onscreen">ACTIVE NOW</span>' : ''}
-          ${pl.isBooked ? '<span class="plugin-pill queued">BOOKED</span>' : ''}
-          <span class="plugin-pill">${pl.hasCustomProfile ? 'Custom profile' : 'Global'}</span>
+          ${pl.isActiveNow ? '<span class="plugin-pill onscreen">AKTIV NU</span>' : ''}
+          ${pl.isBooked ? '<span class="plugin-pill queued">BOOKET</span>' : ''}
+          <span class="plugin-pill">${pl.hasCustomProfile ? 'Egen profil' : 'Generel'}</span>
         </div>
         <div class="pr-meta">${formatSleepLabel(pl.profile.sleepSeconds)}${winTxt} &bull; ${shareTxt}</div>
       </div>
@@ -1096,7 +1125,7 @@ function renderPowerReportCard() {
         <div class="pr-mah mono">${mainMah}</div>
         ${subHtml}
       </div>
-      <button type="button" class="btn small btn-pr-edit">Edit</button>
+      <button type="button" class="btn small btn-pr-edit">Justér</button>
     `;
 
     row.querySelector('.btn-pr-edit').addEventListener('click', () => {
@@ -1114,11 +1143,11 @@ async function refreshAll(updatePreview = true) {
   selectedPluginId = st.playback.activePluginId || pluginsList[0]?.id || null;
 
   const lanUrl = st.server.lanUrls[0]?.url || `http://localhost:${st.server.port}`;
-  document.getElementById('serverMeta').textContent = `${st.server.lanUrls.length ? 'LAN sync' : 'Local only'}: ${lanUrl}  |  Plugins: ${st.pluginsCount}`;
+  document.getElementById('serverMeta').textContent = `LAN Sync URL: ${lanUrl}  |  Plugins: ${st.pluginsCount}`;
   document.getElementById('selPlayback').value = st.playback.mode;
 
   const serverInput = document.getElementById('inpServerUrl');
-  if (!serverInput.value && st.server.lanUrls.length) serverInput.value = lanUrl;
+  if (!serverInput.value) serverInput.value = lanUrl;
 
   renderPluginList();
   populatePowerUI();
@@ -1140,8 +1169,8 @@ async function scanPorts() {
     const sel = document.getElementById('selPort');
     sel.innerHTML = '';
     if (res.ports.length === 0) {
-      sel.innerHTML = '<option value="">No ports found</option>';
-      document.getElementById('usbStatus').textContent = 'No serial port found.';
+      sel.innerHTML = '<option value="">Ingen COM-porte fundet</option>';
+      document.getElementById('usbStatus').textContent = 'Ingen COM-port fundet lige nu.';
       return;
     }
     for (const p of res.ports) {
@@ -1150,38 +1179,38 @@ async function scanPorts() {
       opt.textContent = `${p.path} — ${p.friendlyName}${p.likelyEsp32 ? ' [ESP32]' : ''}`;
       sel.appendChild(opt);
     }
-    document.getElementById('usbStatus').textContent = `Found ${res.ports.length} serial port(s).`;
+    document.getElementById('usbStatus').textContent = `Fandt ${res.ports.length} serial-port(e).`;
   } catch (err) {
-    document.getElementById('usbStatus').textContent = `Port scan failed: ${err.message}`;
+    document.getElementById('usbStatus').textContent = `Port-scan fejl: ${err.message}`;
   }
 }
 
 document.getElementById('btnPrev').addEventListener('click', async () => {
-  toast('Previous plugin...');
+  toast('Skifter til forrige plugin...');
   await api('POST', '/api/playlist/step', { direction: -1 });
   await refreshAll(true);
-  toast('Ready! Press the button or wait for sync.');
+  toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
 });
 
 document.getElementById('btnNext').addEventListener('click', async () => {
-  toast('Next plugin...');
+  toast('Skifter til næste plugin...');
   await api('POST', '/api/playlist/step', { direction: 1 });
   await refreshAll(true);
-  toast('Ready! Press the button or wait for sync.');
+  toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
 });
 
 document.getElementById('btnRender').addEventListener('click', async () => {
   if (!selectedPluginId) return;
-  toast('Rendering a new frame...');
+  toast('Renderer frisk billede...');
   await api('POST', `/api/plugins/${encodeURIComponent(selectedPluginId)}/render`);
   await refreshAll(true);
-  toast('New frame ready!');
+  toast('Ny e-paper frame klar!');
 });
 
 document.getElementById('btnClean').addEventListener('click', async () => {
   await api('POST', '/api/device/clean');
   await refreshAll(false);
-  toast('Display cleaning scheduled for the next sync.');
+  toast('Anti-burn-in deep clean planlagt til næste sync!');
 });
 
 document.getElementById('chkRaw').addEventListener('change', updatePreviewImage);
@@ -1189,20 +1218,20 @@ document.getElementById('chkRaw').addEventListener('change', updatePreviewImage)
 document.getElementById('btnReload').addEventListener('click', async () => {
   await api('POST', '/api/plugins/reload');
   await refreshAll(true);
-  toast('Plugins reloaded');
+  toast('Plugins genindlæst fra disk');
 });
 
 document.getElementById('selPlaylist').addEventListener('change', async (e) => {
   const id = e.target.value;
   try {
-    toast('Switching playlists...');
+    toast('Skifter playliste...');
     await api('POST', `/api/playlists/${encodeURIComponent(id)}/select`, { activateFirst: true });
     lastTuningPluginId = null;
     await refreshAll(true);
     const pl = getActivePlaylistObj();
-    toast(`Active playlist: ${pl.name} (${pl.items.length} plugins)`);
+    toast(`Aktiv playliste: ${pl.name} (${pl.items.length} plugins)`);
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 });
 
@@ -1224,7 +1253,7 @@ async function createNewEmptyPlaylist() {
   const inp = document.getElementById('inpNewPlName');
   const name = inp.value.trim();
   if (!name) {
-    toast('Enter a playlist name');
+    toast('Skriv et navn til din nye playliste');
     return;
   }
   try {
@@ -1232,9 +1261,9 @@ async function createNewEmptyPlaylist() {
     document.getElementById('newPlaylistBox').hidden = true;
     inp.value = '';
     await refreshAll(false);
-    toast(`Created empty playlist "${res.playlist.name}"!`);
+    toast(`Oprettede tom playliste "${res.playlist.name}"!`);
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 }
 
@@ -1250,20 +1279,20 @@ document.getElementById('inpNewPlName').addEventListener('keydown', (e) => {
 
 document.getElementById('btnDeletePl').addEventListener('click', async () => {
   const activePl = getActivePlaylistObj();
-  if (!confirm(`Delete playlist "${activePl.name}"? (Your plugins will remain installed)`)) return;
+  if (!confirm(`Slet playlisten "${activePl.name}"? (Dine plugins bliver ikke slettet)`)) return;
   try {
     await api('DELETE', `/api/playlists/${encodeURIComponent(activePl.id)}`);
     await refreshAll(true);
-    toast(`Deleted playlist "${activePl.name}"`);
+    toast(`Slettede playlisten "${activePl.name}"`);
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 });
 
 document.getElementById('selPlayback').addEventListener('change', async () => {
   await api('POST', '/api/playlist', { mode: document.getElementById('selPlayback').value });
   await refreshAll(false);
-  toast('Playback mode saved.');
+  toast('Afspilningstilstand gemt!');
 });
 
 for (const tab of document.querySelectorAll('#powerScopeTabs .scope-tab')) {
@@ -1283,8 +1312,8 @@ document.getElementById('chkUsePlPower').addEventListener('change', (e) => {
   const pl = getSelectedPowerPlaylistObj();
   commitPowerProfile(
     e.target.checked
-      ? `Custom power profile enabled for "${pl.name}"`
-      : `"${pl.name}" now uses the global power profile`
+      ? `Egen strømprofil aktiveret for "${pl.name}"`
+      : `"${pl.name}" bruger nu den generelle strømprofil`
   );
 });
 
@@ -1302,7 +1331,7 @@ rngSleepEl.addEventListener('change', () => {
   const idx = Number(rngSleepEl.value);
   const step = SLEEP_STEPS[idx];
   const scopeTxt = activePowerScope === 'playlist' ? ` for "${getSelectedPowerPlaylistObj().name}"` : '';
-  commitPowerProfile(`Sleep interval${scopeTxt} set to ${step.label}`);
+  commitPowerProfile(`Søvntid${scopeTxt} sat til ${step.label}`);
 });
 
 sliderWrapEl.addEventListener('mousemove', (e) => {
@@ -1321,8 +1350,8 @@ document.getElementById('chkActiveWindow').addEventListener('change', (e) => {
   updatePowerSummaryUI();
   commitPowerProfile(
     e.target.checked
-      ? `Active hours enabled (${document.getElementById('inpWinStart').value}–${document.getElementById('inpWinEnd').value})`
-      : 'Active hours disabled (updates all day)'
+      ? `Strømspare-spænd slået TIL (${document.getElementById('inpWinStart').value}–${document.getElementById('inpWinEnd').value})`
+      : 'Strømspare-spænd slået FRA (opdaterer hele døgnet)'
   );
 });
 
@@ -1331,7 +1360,7 @@ for (const id of ['inpWinStart', 'inpWinEnd']) {
     updatePowerSummaryUI();
     clearTimeout(powerSaveTimer);
     powerSaveTimer = setTimeout(() => {
-      commitPowerProfile(`Active hours updated (${document.getElementById('inpWinStart').value}–${document.getElementById('inpWinEnd').value})`);
+      commitPowerProfile(`Aktivt spænd opdateret (${document.getElementById('inpWinStart').value}–${document.getElementById('inpWinEnd').value})`);
     }, 150);
   });
 }
@@ -1354,7 +1383,7 @@ document.getElementById('btnApplyTuning').addEventListener('click', async () => 
     const settings = {
       refreshSeconds: Number(document.getElementById('inpPluginRefresh').value),
     };
-    toast('Saving and rendering...');
+    toast('Gemmer indstillinger og opdaterer billede...');
     await api('PUT', `/api/plugins/${encodeURIComponent(selectedPluginId)}/config`, {
       config,
       settings,
@@ -1362,9 +1391,9 @@ document.getElementById('btnApplyTuning').addEventListener('click', async () => 
     });
     lastTuningPluginId = null;
     await refreshAll(true);
-    toast('Settings saved and new frame ready!');
+    toast('Indstillinger gemt og nyt billede klar!');
   } catch (err) {
-    toast(`Error: ${err.message}`);
+    toast(`Fejl: ${err.message}`);
   }
 });
 
@@ -1376,17 +1405,17 @@ document.getElementById('btnProvision').addEventListener('click', async () => {
   const pass = document.getElementById('inpPass').value;
   const server = document.getElementById('inpServerUrl').value.trim();
   if (!port || !ssid || !server) {
-    toast('Enter the port, SSID and server URL');
+    toast('Udfyld COM-port, SSID og Server URL');
     return;
   }
   try {
-    document.getElementById('usbStatus').textContent = `Sending configuration to ${port}...`;
+    document.getElementById('usbStatus').textContent = `Sender konfiguration til ${port}...`;
     const res = await api('POST', '/api/usb/provision', { port, ssid, pass, server });
     document.getElementById('usbStatus').textContent = `OK: ${JSON.stringify(res.response)}`;
-    toast('Wi-Fi and server URL saved!');
+    toast('Wi-Fi og Server URL gemt på TRMNL OG!');
   } catch (err) {
-    document.getElementById('usbStatus').textContent = `Error: ${err.message}`;
-    toast(`Provisioning failed: ${err.message}`);
+    document.getElementById('usbStatus').textContent = `Fejl: ${err.message}`;
+    toast(`Provisioning fejlede: ${err.message}`);
   }
 });
 
@@ -1414,14 +1443,14 @@ function setEditingBooking(booking = null) {
 
   if (!booking) {
     banner.hidden = true;
-    saveBtn.textContent = 'Book time';
+    saveBtn.textContent = 'Book tidsrum';
     renderSchedulesList(cachedSchedules);
     return;
   }
 
   banner.hidden = false;
-  label.textContent = `Editing booking: "${booking.playlistName}" (${booking.summary})`;
-  saveBtn.textContent = 'Save changes';
+  label.textContent = `Redigerer booking: "${booking.playlistName}" (${booking.summary})`;
+  saveBtn.textContent = 'Gem ændringer';
 
   // Populate form fields from booking (works for both 'custom' and legacy types!)
   document.getElementById('selSchedPl').value = booking.playlistId;
@@ -1482,7 +1511,7 @@ function renderRuleCardsState() {
     const btn = card.querySelector('.rule-toggle');
     if (btn) {
       btn.classList.toggle('active', isActive);
-      btn.textContent = isActive ? 'Active ✓' : 'Ignore';
+      btn.textContent = isActive ? 'Aktiv ✓' : 'Ignorér';
     }
     const note = card.querySelector('.rule-note');
     if (note) {
@@ -1523,7 +1552,7 @@ function renderTimelineSlots(slots) {
   legend.innerHTML = '';
 
   if (!slots || slots.length === 0) {
-    legend.innerHTML = '<span class="small-note" style="margin:0">All day available.</span>';
+    legend.innerHTML = '<span class="small-note" style="margin:0">Hele døgnet er frit på denne dato.</span>';
     return;
   }
 
@@ -1555,7 +1584,7 @@ function updateSchedFormPowerNote() {
     return;
   }
   const summary = formatPlaylistPowerSummary(pl);
-  noteEl.textContent = `Power profile for "${pl.name}": ${summary.text}`;
+  noteEl.textContent = `Strømprofil for "${pl.name}": ${summary.text}`;
 }
 
 function renderSchedulesList(schedules) {
@@ -1563,7 +1592,7 @@ function renderSchedulesList(schedules) {
   const listEl = document.getElementById('schedList');
   document.getElementById('schedCountLbl').textContent = String(schedules.length);
   if (schedules.length === 0) {
-    listEl.innerHTML = '<div class="small-note" style="margin:0">No bookings yet.</div>';
+    listEl.innerHTML = '<div class="small-note" style="margin:0">Ingen bookinger oprettet endnu.</div>';
     return;
   }
   const pls = currentStatus?.playback?.playlists || [];
@@ -1576,16 +1605,16 @@ function renderSchedulesList(schedules) {
         <div>
           <div class="sched-item-title">
             <span>${s.playlistName}</span>
-            ${s.isActiveNow ? '<span class="plugin-pill onscreen">ACTIVE NOW</span>' : ''}
-            ${editingBookingId === s.id ? '<span class="plugin-pill queued">EDITING</span>' : ''}
+            ${s.isActiveNow ? '<span class="plugin-pill onscreen">AKTIV NU</span>' : ''}
+            ${editingBookingId === s.id ? '<span class="plugin-pill queued">REDIGERER</span>' : ''}
           </div>
           <div class="sched-item-sub">${s.summary}</div>
-          <div class="sched-item-power">Power: <strong>${pInfo.text}</strong></div>
+          <div class="sched-item-power">Strøm: <strong>${pInfo.text}</strong></div>
         </div>
         <div class="sched-item-actions">
-          <button type="button" class="btn small btn-power-sched" data-pl-id="${s.playlistId}" title="Edit power profile for this playlist">Power</button>
-          <button type="button" class="btn small btn-edit-sched" data-id="${s.id}">Edit</button>
-          <button type="button" class="btn small btn-del-sched" data-id="${s.id}">Delete</button>
+          <button type="button" class="btn small btn-power-sched" data-pl-id="${s.playlistId}" title="Justér strømprofil for denne playliste">Strøm</button>
+          <button type="button" class="btn small btn-edit-sched" data-id="${s.id}">Redigér</button>
+          <button type="button" class="btn small btn-del-sched" data-id="${s.id}">Slet</button>
         </div>
       </div>
     `;
@@ -1610,11 +1639,11 @@ function renderSchedulesList(schedules) {
       try {
         if (editingBookingId === btn.dataset.id) setEditingBooking(null);
         await api('DELETE', `/api/schedules/${encodeURIComponent(btn.dataset.id)}`);
-        toast('Booking removed');
+        toast('Booking fjernet');
         await loadScheduleModalData();
         await refreshAll(true);
       } catch (err) {
-        toast(`Error: ${err.message}`);
+        toast(`Fejl: ${err.message}`);
       }
     });
   }
@@ -1637,17 +1666,17 @@ async function runLiveBookingCheck() {
     if (res.conflicts && res.conflicts.length > 0) {
       const c = res.conflicts[0];
       checkBox.className = 'sched-check-box conflict';
-      checkBox.textContent = `Overlaps with "${c.playlistName}" (${c.summary}) — conflict on ${c.firstOverlapDate} at ${c.overlapWindow}. Choose another time.`;
+      checkBox.textContent = `Optaget! Overlapper med "${c.playlistName}" (${c.summary}) — konflikt bl.a. ${c.firstOverlapDate} kl. ${c.overlapWindow}. Vælg et andet tidsrum.`;
       saveBtn.disabled = true;
     } else if (!res.valid) {
       checkBox.className = 'sched-check-box conflict';
-      checkBox.textContent = res.error || 'Invalid time range';
+      checkBox.textContent = res.error || 'Ugyldigt tidsrum';
       saveBtn.disabled = true;
     } else {
       checkBox.className = 'sched-check-box ok';
       checkBox.textContent = editingBookingId
-        ? `Available for update: ${res.summary}`
-        : `Available for booking: ${res.summary}`;
+        ? `Ledigt! Klar til at opdatere: ${res.summary}`
+        : `Ledigt tidsrum! Klar til booking: ${res.summary}`;
       saveBtn.disabled = false;
     }
   } catch (err) {
@@ -1771,13 +1800,13 @@ document.getElementById('btnSchedPlPower').addEventListener('click', () => {
 document.getElementById('chkSchedEnabled').addEventListener('change', async (e) => {
   await api('POST', '/api/schedules/settings', { scheduleEnabled: e.target.checked });
   await refreshAll(true);
-  toast(e.target.checked ? 'Schedule enabled' : 'Schedule paused');
+  toast(e.target.checked ? 'Automatisk tidsplan slået TIL' : 'Automatisk tidsplan sat på pause');
 });
 
 document.getElementById('selFallbackPl').addEventListener('change', async (e) => {
   await api('POST', '/api/schedules/settings', { fallbackPlaylistId: e.target.value });
   await refreshAll(false);
-  toast('Default playlist updated');
+  toast('Standard-playliste opdateret');
 });
 
 document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
@@ -1787,15 +1816,15 @@ document.getElementById('scheduleForm').addEventListener('submit', async (e) => 
     if (editingBookingId) {
       const res = await api('PUT', `/api/schedules/${encodeURIComponent(editingBookingId)}`, booking);
       setEditingBooking(null);
-      toast(`Updated: ${res.booking.playlistName} (${res.booking.summary})`);
+      toast(`Opdateret: ${res.booking.playlistName} (${res.booking.summary})`);
     } else {
       const res = await api('POST', '/api/schedules', booking);
-      toast(`Booked: ${res.booking.playlistName} (${res.booking.summary})`);
+      toast(`Booket: ${res.booking.playlistName} (${res.booking.summary})`);
     }
     await loadScheduleModalData();
     await refreshAll(true);
   } catch (err) {
-    toast(`Could not save: ${err.message}`);
+    toast(`Kunne ikke gemme: ${err.message}`);
     await runLiveBookingCheck();
   }
 });

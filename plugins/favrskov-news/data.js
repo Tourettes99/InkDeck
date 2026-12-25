@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { getActiveDataDir } from '../../server/src/config.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_FILE = path.resolve(__dirname, '..', '..', 'data', 'favrskov-news-cache.json');
+const getCacheFile = () => path.join(getActiveDataDir(), 'favrskov-news-cache.json');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) InkDeck/1.0';
 
@@ -34,15 +33,15 @@ function sectionFromHref(href) {
   const m = String(href || '').match(/^\/([a-z0-9-]+)\//i);
   if (!m) return 'FAVRSKOV';
   const map = {
-    kultur: 'CULTURE',
-    samfund: 'SOCIETY',
-    erhverv: 'BUSINESS',
-    politik: 'POLITICS',
+    kultur: 'KULTUR',
+    samfund: 'SAMFUND',
+    erhverv: 'ERHVERV',
+    politik: 'POLITIK',
     sport: 'SPORT',
-    debat: 'OPINION',
+    debat: 'DEBAT',
     alarm112: '112',
-    navne: 'PEOPLE',
-    bolig: 'HOUSING',
+    navne: 'NAVNE',
+    bolig: 'BOLIG',
     favrskov: 'FAVRSKOV',
   };
   const key = m[1].toLowerCase();
@@ -89,8 +88,8 @@ async function enrichArticle(article, baseOrigin) {
           d.getMonth() === now.getMonth() &&
           d.getFullYear() === now.getFullYear();
         article.publishedLabel = sameDay
-          ? `${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-          : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
+          ? `KL. ${d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}`
+          : d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }).toUpperCase();
       }
     }
   } catch {
@@ -105,9 +104,10 @@ export default async function fetchData({ config }) {
   const ttlMs = cacheMinutes * 60 * 1000;
 
   // Serve hourly cached articles when fresh so dinavis.dk is updated cleanly once per hour
+  const cacheFile = getCacheFile();
   try {
-    if (fs.existsSync(CACHE_FILE)) {
-      const cached = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+    if (fs.existsSync(cacheFile)) {
+      const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
       const ageMs = Date.now() - Date.parse(cached.fetchedAt || 0);
       if (
         cached.sourceUrl === sourceUrl &&
@@ -172,7 +172,7 @@ export default async function fetchData({ config }) {
     }
 
     if (picked.length === 0) {
-      throw new Error('No articles found');
+      throw new Error('Ingen artikler fundet på siden');
     }
 
     // Fetch clean summaries + publish timestamps in parallel for the top 3
@@ -188,12 +188,12 @@ export default async function fetchData({ config }) {
       items,
     };
 
-    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(payload, null, 2), 'utf8');
+    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+    fs.writeFileSync(cacheFile, JSON.stringify(payload, null, 2), 'utf8');
     return payload;
   } catch (err) {
-    if (fs.existsSync(CACHE_FILE)) {
-      const cached = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+    if (fs.existsSync(cacheFile)) {
+      const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
       return { ...cached, offline: true, error: err.message };
     }
     return {
@@ -203,9 +203,9 @@ export default async function fetchData({ config }) {
       offline: true,
       error: err.message,
       items: [
-        { rank: 1, section: 'FAVRSKOV', title: 'Could not load Din Avis Favrskov', summary: err.message, publishedLabel: 'OFFLINE' },
-        { rank: 2, section: 'STATUS', title: 'Retrying at the next refresh', summary: 'Check the server connection.', publishedLabel: '' },
-        { rank: 3, section: 'INKDECK', title: 'Source: dinavis.dk/favrskov/', summary: 'News refreshes hourly.', publishedLabel: '' },
+        { rank: 1, section: 'FAVRSKOV', title: 'Kunne ikke hente nyheder fra Din Avis Favrskov', summary: err.message, publishedLabel: 'OFFLINE' },
+        { rank: 2, section: 'STATUS', title: 'Forsøger automatisk igen ved næste opdatering', summary: 'Tjek internetforbindelsen på PC-serveren.', publishedLabel: '' },
+        { rank: 3, section: 'INKDECK', title: 'Kilde: dinavis.dk/favrskov/', summary: 'Nyhederne opdateres automatisk én gang i timen.', publishedLabel: '' },
       ],
     };
   }

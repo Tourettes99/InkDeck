@@ -4,58 +4,58 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { DATA_DIR, PLUGINS_DIR } from './config.js';
+import { DATA_DIR, PLUGINS_DIR, getActiveDataDir } from './config.js';
 
 const execFileAsync = promisify(execFile);
 
 const WORLD_CITIES_FILE = path.join(DATA_DIR, 'world-cities.tsv');
 const WORLD_CITIES_META = path.join(DATA_DIR, 'world-cities-meta.json');
-const CARDS_DB_FILE = path.join(DATA_DIR, 'weather-cards.json');
-const CARD_FIELDS_DIR = path.join(DATA_DIR, 'card-fields');
+const getCardsDbFile = () => path.join(getActiveDataDir(), 'weather-cards.json');
+const getCardFieldsDir = () => path.join(getActiveDataDir(), 'card-fields');
 const POUR_EXE_PATH = path.join(PLUGINS_DIR, 'acrylic-weather-cards', 'native', 'pour_gen.exe');
 
 export const CARDS_PER_PACK = 5;
 export const GALLERY_CARDS_PER_PAGE = 3;
 
-export const CONTINENT_NAMES_EN = {
-  EU: 'Europe',
-  AS: 'Asia',
-  NA: 'North America',
-  SA: 'South America',
-  AF: 'Africa',
-  OC: 'Oceania',
-  AN: 'Antarctica',
+export const CONTINENT_NAMES_DA = {
+  EU: 'Europa',
+  AS: 'Asien',
+  NA: 'Nordamerika',
+  SA: 'Sydamerika',
+  AF: 'Afrika',
+  OC: 'Oceanien',
+  AN: 'Antarktis',
 };
 
-const WMO_LABELS_EN = {
-  0: 'Clear',
-  1: 'Mostly clear',
-  2: 'Partly cloudy',
-  3: 'Overcast',
-  45: 'Fog',
-  48: 'Freezing fog',
-  51: 'Light drizzle',
-  53: 'Drizzle',
-  55: 'Heavy drizzle',
-  56: 'Light freezing drizzle',
-  57: 'Heavy freezing drizzle',
-  61: 'Light rain',
-  63: 'Rain',
-  65: 'Heavy rain',
-  66: 'Light freezing rain',
-  67: 'Heavy freezing rain',
-  71: 'Light snow',
-  73: 'Snow',
-  75: 'Heavy snow',
-  77: 'Snow grains',
-  80: 'Light showers',
-  81: 'Heavy showers',
-  82: 'Violent showers',
-  85: 'Snow showers',
-  86: 'Heavy snow showers',
-  95: 'Thunderstorm',
-  96: 'Light hail',
-  99: 'Severe hail',
+const WMO_LABELS_DA = {
+  0: 'Klar himmel',
+  1: 'Mest klart',
+  2: 'Delvist skyet',
+  3: 'Overskyet',
+  45: 'Tåge',
+  48: 'Rimtåge',
+  51: 'Let støvregn',
+  53: 'Støvregn',
+  55: 'Tæt støvregn',
+  56: 'Let isslag',
+  57: 'Kraftigt isslag',
+  61: 'Let regn',
+  63: 'Regn',
+  65: 'Kraftig regn',
+  66: 'Let isregn',
+  67: 'Kraftig isregn',
+  71: 'Let snefald',
+  73: 'Snefald',
+  75: 'Kraftig snestorm',
+  77: 'Snekorn',
+  80: 'Lette regnbyger',
+  81: 'Kraftige regnbyger',
+  82: 'Voldsomt skybrud',
+  85: 'Snebyger',
+  86: 'Kraftige snebyger',
+  95: 'Tordenvejr',
+  96: 'Torden & let hagl',
+  99: 'Svær haglstorm',
 };
 
 let cachedWorld = null;
@@ -72,23 +72,24 @@ export function localDateKey(date = new Date()) {
 }
 
 function compassDir(deg) {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirs = ['N', 'NØ', 'Ø', 'SØ', 'S', 'SV', 'V', 'NV'];
   const idx = Math.round((((Number(deg) || 0) % 360) + 360) % 360 / 45) % 8;
   return dirs[idx];
 }
 
 function formatCoord(lat, lon) {
   const ns = lat >= 0 ? 'N' : 'S';
-  const ew = lon >= 0 ? 'E' : 'W';
+  const ew = lon >= 0 ? 'Ø' : 'V';
   return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lon).toFixed(1)}°${ew}`;
 }
 
 export function loadWorldCities() {
   if (cachedWorld) return cachedWorld;
-  const source = fs.existsSync(WORLD_CITIES_FILE)
-    ? WORLD_CITIES_FILE
-    : path.join(PLUGINS_DIR, 'acrylic-weather-cards', 'starter-cities.tsv');
-  const raw = fs.readFileSync(source, 'utf8');
+  if (!fs.existsSync(WORLD_CITIES_FILE)) {
+    throw new Error(`Verdens-bydatabasen mangler (${WORLD_CITIES_FILE}). Kør scripts/build-world-cities.mjs.`);
+  }
+
+  const raw = fs.readFileSync(WORLD_CITIES_FILE, 'utf8');
   const lines = raw.split('\n');
   const all = [];
   const byContinent = { EU: [], AS: [], NA: [], SA: [], AF: [], OC: [], AN: [] };
@@ -171,7 +172,7 @@ function cityKey(c) {
 }
 
 /**
- * Sample unique cities from the installed dataset.
+ * Sample N completely unique cities from ALL 172,493 registered cities across ALL 7 continents & 247 countries.
  * - Never repeats any previously collected city (double-locked by GeoNames ID + name|country key).
  * - Guarantees 5 distinct countries inside each pack and rich cross-continent diversity while keeping EVERY
  *   registered city on Earth reachable!
@@ -240,7 +241,7 @@ function pickUniqueGlobalCities(count, usedIdsSet, usedKeysSet) {
     }
 
     if (!chosen) {
-      throw new Error('No unused cities left. Install the GeoNames database.');
+      throw new Error('Ingen ubrugte byer tilbage i verdensdatabasen!');
     }
 
     picked.push(chosen);
@@ -254,8 +255,9 @@ function pickUniqueGlobalCities(count, usedIdsSet, usedKeysSet) {
 
 function readDb() {
   try {
-    if (fs.existsSync(CARDS_DB_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CARDS_DB_FILE, 'utf8'));
+    const dbFile = getCardsDbFile();
+    if (fs.existsSync(dbFile)) {
+      const parsed = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
       if (parsed && typeof parsed === 'object' && Array.isArray(parsed.cards)) {
         return {
           version: 1,
@@ -283,8 +285,8 @@ function readDb() {
 }
 
 function writeDb(db) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(CARDS_DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+  fs.mkdirSync(getActiveDataDir(), { recursive: true });
+  fs.writeFileSync(getCardsDbFile(), JSON.stringify(db, null, 2), 'utf8');
 }
 
 function toIsoDate(d) {
@@ -437,7 +439,7 @@ async function fetchLiveWeatherAndRecords(cities, now = new Date()) {
       dailyPrecip: Number(dailyPrecip.toFixed(1)),
       snowfall: Number(snowfall.toFixed(1)),
       wmoCode,
-      conditionDa: WMO_LABELS_EN[wmoCode] || 'Variable',
+      conditionDa: WMO_LABELS_DA[wmoCode] || 'Skiftende vejr',
       cloudCover,
       pressure,
       windSpeed: Number(windSpeed.toFixed(1)),
@@ -465,15 +467,15 @@ export function classifyWeatherRarity(w) {
   const clim = w.climatology;
   const reasons = [];
 
-  // 1. Check Tier 4: WEATHER RECORD (Mythic / Historical Record or Extreme Global Event)
+  // 1. Check Tier 4: VEJR-REKORD (Mythic / Historical Record or Extreme Global Event)
   if (clim?.breaksHighRecord) {
     return {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'RECORD HIGH',
-      phenomenon: `Above 30-year high (${clim.histMax > 0 ? '+' : ''}${clim.histMax}°C)`,
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'VARME-REKORD',
+      phenomenon: `Overgår 30-års maks (${clim.histMax > 0 ? '+' : ''}${clim.histMax}°C)`,
       deltaLabel: `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal`,
       isPhenomenon: true,
     };
@@ -483,9 +485,9 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'RECORD LOW',
-      phenomenon: `Below 30-year low (${clim.histMin}°C)`,
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'KULDE-REKORD',
+      phenomenon: `Under 30-års bund (${clim.histMin}°C)`,
       deltaLabel: `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal`,
       isPhenomenon: true,
     };
@@ -495,10 +497,10 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'POLAR COLD',
-      phenomenon: `Extreme polar cold (${w.temp}°C)`,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Extreme frost',
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'EKSTREM POLARKULDE',
+      phenomenon: `Ekstrem arktisk kulde (${w.temp}°C)`,
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Ekstrem frost',
       isPhenomenon: true,
     };
   }
@@ -507,10 +509,10 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'HEAT WAVE',
-      phenomenon: `Record heat (${w.dailyMax}°C)`,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Extreme heat',
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'EKSTREM HEDEBØLGE',
+      phenomenon: `Rekordhøj hede (${w.dailyMax}°C)`,
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Ekstrem varme',
       isPhenomenon: true,
     };
   }
@@ -519,10 +521,10 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'HURRICANE FORCE',
-      phenomenon: `Gusts ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/h`,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Hurricane',
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'ORKANSTYRKE',
+      phenomenon: `Vindstød ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/t`,
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Orkan',
       isPhenomenon: true,
     };
   }
@@ -531,9 +533,9 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'HAILSTORM',
-      phenomenon: 'Unusual storm with hail',
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'HAGL-TORDENSTORM',
+      phenomenon: 'Sjældent tordenvejr med hagl',
       deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Supercelle',
       isPhenomenon: true,
     };
@@ -543,49 +545,49 @@ export function classifyWeatherRarity(w) {
       tier: 'record',
       rank: 4,
       stars: 4,
-      labelDa: 'WEATHER RECORD',
-      badgeText: 'CYCLONE',
-      phenomenon: `Extreme low pressure (${w.pressure} hPa)`,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Low pressure',
+      labelDa: 'VEJR-REKORD',
+      badgeText: 'CYKLON-LAVTRYK',
+      phenomenon: `Ekstremt lavtryk (${w.pressure} hPa)`,
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Dybt lavtryk',
       isPhenomenon: true,
     };
   }
 
-  // 2. Check Tier 3: PHENOMENON (Ultra Rare Meteorological Phenomenon or Huge Thermal Anomaly)
+  // 2. Check Tier 3: FÆNOMEN (Ultra Rare Meteorological Phenomenon or Huge Thermal Anomaly)
   if (clim && (Math.abs(clim.zScore) >= 2.3 || (Math.abs(clim.tempDelta) >= 8.5 && Math.abs(clim.zScore) >= 1.9))) {
     const hot = clim.tempDelta > 0;
     return {
       tier: 'phenomenon',
       rank: 3,
       stars: 3,
-      labelDa: 'PHENOMENON',
-      badgeText: hot ? 'HOT ANOMALY' : 'COLD ANOMALY',
-      phenomenon: `${hot ? '+' : ''}${clim.tempDelta}°C from 30-year average`,
+      labelDa: 'FÆNOMEN',
+      badgeText: hot ? 'VARME-ANOMALI' : 'KULDE-ANOMALI',
+      phenomenon: `${hot ? '+' : ''}${clim.tempDelta}°C fra 30-års normal`,
       deltaLabel: `${hot ? '+' : ''}${clim.tempDelta}°C (${clim.zScore >= 0 ? '+' : ''}${clim.zScore}σ)`,
       isPhenomenon: true,
     };
   }
   if (w.wmoCode === 95) {
-    reasons.push(['THUNDER', 'Thunder and lightning']);
+    reasons.push(['TORDENFÆNOMEN', 'Aktivt elektrisk tordenvejr']);
   } else if ([56, 57, 66, 67].includes(w.wmoCode)) {
-    reasons.push(['ICE', 'Freezing rain']);
+    reasons.push(['ISSLAG-FÆNOMEN', 'Underafkølet isregn']);
   } else if ([75, 77, 86].includes(w.wmoCode)) {
-    reasons.push(['BLIZZARD', 'Severe winter weather']);
+    reasons.push(['SNESTORM', 'Kraftigt vinterfænomen']);
   } else if (w.wmoCode === 82) {
-    reasons.push(['DOWNPOUR', 'Extreme precipitation']);
+    reasons.push(['SKYBRUD', 'Voldsom nedbørshændelse']);
   } else if (w.windGusts >= 75 || w.dailyGustMax >= 78) {
-    reasons.push(['STORM', `Strong gusts ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/h`]);
+    reasons.push(['STORMFÆNOMEN', `Kraftige stormstød ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/t`]);
   } else if (w.temp <= -22) {
-    reasons.push(['ARCTIC COLD', `Deep freeze ${w.temp}°C`]);
+    reasons.push(['ARKTISK KULDE', `Dybfrost ${w.temp}°C`]);
   } else if (w.temp >= 38) {
-    reasons.push(['HEAT WAVE', `Intense heat ${w.temp}°C`]);
+    reasons.push(['HEDEBØLGE', `Intens varme ${w.temp}°C`]);
   } else if (w.pressure > 0 && (w.pressure < 980 || w.pressure >= 1042)) {
     reasons.push([
-      w.pressure < 980 ? 'LOW PRESSURE' : 'HIGH PRESSURE',
-      `Unusual pressure (${w.pressure} hPa)`,
+      w.pressure < 980 ? 'DYBT LAVTRYK' : 'EKSTREMT HØJTRYK',
+      `Sjældent lufttryk (${w.pressure} hPa)`,
     ]);
   } else if (w.diurnalSwing >= 22) {
-    reasons.push(['TEMP SWING', `${w.diurnalSwing}°C change in 24 hours`]);
+    reasons.push(['TEMP-CHOK', `${w.diurnalSwing}°C udsving på ét døgn`]);
   }
 
   if (reasons.length > 0) {
@@ -594,42 +596,42 @@ export function classifyWeatherRarity(w) {
       tier: 'phenomenon',
       rank: 3,
       stars: 3,
-      labelDa: 'PHENOMENON',
+      labelDa: 'FÆNOMEN',
       badgeText,
       phenomenon,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Weather event',
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Vejrfænomen',
       isPhenomenon: true,
     };
   }
 
-  // 3. Check Tier 2: UNUSUAL (Notable Deviation or Dramatic Weather)
+  // 3. Check Tier 2: USÆDVANLIG (Notable Deviation or Dramatic Weather)
   if (clim && (Math.abs(clim.zScore) >= 1.5 || (Math.abs(clim.tempDelta) >= 5.0 && Math.abs(clim.zScore) >= 1.25))) {
     const hot = clim.tempDelta > 0;
     return {
       tier: 'unusual',
       rank: 2,
       stars: 2,
-      labelDa: 'UNUSUAL',
-      badgeText: hot ? 'UNUSUALLY HOT' : 'UNUSUALLY COLD',
-      phenomenon: `${hot ? '+' : ''}${clim.tempDelta}°C vs. seasonal average (${clim.normalMean}°C)`,
+      labelDa: 'USÆDVANLIG',
+      badgeText: hot ? 'USÆDVANLIGT VARMT' : 'USÆDVANLIGT KOLDT',
+      phenomenon: `${hot ? '+' : ''}${clim.tempDelta}°C mod sæsonnormal (${clim.normalMean}°C)`,
       deltaLabel: `${hot ? '+' : ''}${clim.tempDelta}°C vs. normal`,
       isPhenomenon: true,
     };
   }
   if (w.wmoCode === 48) {
-    reasons.push(['FREEZING FOG', 'Freezing fog']);
+    reasons.push(['RIMTÅGE', 'Underafkølet rimtåge']);
   } else if ([65, 81].includes(w.wmoCode)) {
-    reasons.push(['HEAVY RAIN', 'Intense rain']);
+    reasons.push(['KRAFTIG REGN', 'Intens regnfront']);
   } else if ([73, 85].includes(w.wmoCode)) {
-    reasons.push(['SNOW SHOWERS', 'Winter weather']);
+    reasons.push(['SNEBYGER', 'Markant vintervejr']);
   } else if (w.windGusts >= 52 || w.dailyGustMax >= 55) {
-    reasons.push(['GALE', `Gusts ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/h`]);
+    reasons.push(['HÅRD KULING', `Vindstød ${Math.round(Math.max(w.windGusts, w.dailyGustMax))} km/t`]);
   } else if (w.temp <= -12) {
-    reasons.push(['HARD FROST', `Bitter cold (${w.temp}°C)`]);
+    reasons.push(['HÅRD FROST', `Skarp kulde (${w.temp}°C)`]);
   } else if (w.temp >= 33) {
-    reasons.push(['TROPICAL HEAT', `High heat (${w.temp}°C)`]);
+    reasons.push(['TROPEVARME', `Høj varme (${w.temp}°C)`]);
   } else if (w.humidity <= 12) {
-    reasons.push(['ARID', `Extremely dry air (${w.humidity}% RH)`]);
+    reasons.push(['ØRKENTØRKE', `Ekstremt tør luft (${w.humidity}% fugt)`]);
   }
 
   if (reasons.length > 0) {
@@ -638,10 +640,10 @@ export function classifyWeatherRarity(w) {
       tier: 'unusual',
       rank: 2,
       stars: 2,
-      labelDa: 'UNUSUAL',
+      labelDa: 'USÆDVANLIG',
       badgeText,
       phenomenon,
-      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Unusual weather',
+      deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Markant vejr',
       isPhenomenon: true,
     };
   }
@@ -652,10 +654,10 @@ export function classifyWeatherRarity(w) {
     rank: 1,
     stars: 1,
     labelDa: 'NORMAL',
-    badgeText: 'SEASONAL',
+    badgeText: 'TYPISK SÆSON',
     phenomenon: clim
-      ? `Seasonal average (${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C)`
-      : 'Typical seasonal weather',
+      ? `Normalt for årstiden (${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C)`
+      : 'Almindeligt sæsonvejr',
     deltaLabel: clim ? `${clim.tempDelta >= 0 ? '+' : ''}${clim.tempDelta}°C vs. normal` : 'Normal',
     isPhenomenon: false,
   };
@@ -666,11 +668,12 @@ export function classifyWeatherRarity(w) {
  */
 async function generateCppAcrylicPour(cardId, seedHex, weather, rarity) {
   if (!fs.existsSync(POUR_EXE_PATH)) {
-    throw new Error(`C++17 acrylic pouring-generator missing: ${POUR_EXE_PATH}`);
+    throw new Error(`C++17 acrylic pouring-generator mangler: ${POUR_EXE_PATH}`);
   }
-  fs.mkdirSync(CARD_FIELDS_DIR, { recursive: true });
-  const rawFieldPath = path.join(CARD_FIELDS_DIR, `${cardId}.rgba`);
-  const gzFieldPath = path.join(CARD_FIELDS_DIR, `${cardId}.rgba.gz`);
+  const cardFieldsDir = getCardFieldsDir();
+  fs.mkdirSync(cardFieldsDir, { recursive: true });
+  const rawFieldPath = path.join(cardFieldsDir, `${cardId}.rgba`);
+  const gzFieldPath = path.join(cardFieldsDir, `${cardId}.rgba.gz`);
 
   const args = [
     seedHex,
@@ -706,11 +709,12 @@ async function generateCppAcrylicPour(cardId, seedHex, weather, rarity) {
 export function getCardFieldBuffer(cardId) {
   const safe = String(cardId || '').replace(/[^a-zA-Z0-9_-]/g, '');
   if (!safe) return null;
-  const gzPath = path.join(CARD_FIELDS_DIR, `${safe}.rgba.gz`);
+  const cardFieldsDir = getCardFieldsDir();
+  const gzPath = path.join(cardFieldsDir, `${safe}.rgba.gz`);
   if (fs.existsSync(gzPath)) {
     return zlib.gunzipSync(fs.readFileSync(gzPath));
   }
-  const rawPath = path.join(CARD_FIELDS_DIR, `${safe}.rgba`);
+  const rawPath = path.join(cardFieldsDir, `${safe}.rgba`);
   if (fs.existsSync(rawPath)) {
     return fs.readFileSync(rawPath);
   }
@@ -820,7 +824,7 @@ export async function openDailyBoosterPack(now = new Date()) {
     const db = readDb();
     const todayKey = localDateKey(now);
     if (db.lastPackDate === todayKey) {
-      const err = new Error('Pack already opened. Scan tomorrow for five more cards.');
+      const err = new Error('Du har allerede åbnet dagens pakke! Scan igen i morgen for 5 nye kort med friske vejrdata.');
       err.code = 'ALREADY_OPENED_TODAY';
       throw err;
     }
@@ -862,7 +866,7 @@ export async function openDailyBoosterPack(now = new Date()) {
             cc: city.cc,
             country: city.country,
             continent: city.continent,
-            continentDa: CONTINENT_NAMES_EN[city.continent] || city.continent,
+            continentDa: CONTINENT_NAMES_DA[city.continent] || city.continent,
             lat: city.lat,
             lon: city.lon,
             coordText: formatCoord(city.lat, city.lon),

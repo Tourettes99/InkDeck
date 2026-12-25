@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DATA_DIR } from './config.js';
+import { getActiveDataDir } from './config.js';
 
-const DONE_FILE = path.join(DATA_DIR, 'done-log.json');
+const getDoneFile = () => path.join(getActiveDataDir(), 'done-log.json');
 
 export function localDateKey(date = new Date()) {
   const y = date.getFullYear();
@@ -14,8 +14,9 @@ export function localDateKey(date = new Date()) {
 
 function readStore() {
   try {
-    if (fs.existsSync(DONE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(DONE_FILE, 'utf8'));
+    const file = getDoneFile();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (parsed && typeof parsed === 'object' && parsed.days) return parsed;
     }
   } catch {
@@ -25,10 +26,11 @@ function readStore() {
 }
 
 function writeStore(data) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${DONE_FILE}.tmp`;
+  const file = getDoneFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, DONE_FILE);
+  fs.renameSync(tmp, file);
 }
 
 export function getDoneSummary(today = new Date()) {
@@ -38,7 +40,7 @@ export function getDoneSummary(today = new Date()) {
 
   // Last 7 days counts (oldest -> today)
   const last7 = [];
-  const weekdayShort = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const weekdayShort = ['SØ', 'MA', 'TI', 'ON', 'TO', 'FR', 'LØ'];
   for (let offset = 6; offset >= 0; offset--) {
     const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
     const key = localDateKey(dt);
@@ -75,11 +77,11 @@ export function getDoneSummary(today = new Date()) {
   };
 }
 
-export function addDoneItem({ text, remaining = '', tag = 'TASK' }) {
+export function addDoneItem({ text, remaining = '', tag = 'OPGAVE' }) {
   const cleanText = String(text || '').trim().slice(0, 160);
-  if (!cleanText) throw new Error('Enter a task first');
+  if (!cleanText) throw new Error('Skriv en opgave først');
   const cleanRemaining = String(remaining || '').trim().slice(0, 140);
-  const cleanTag = String(tag || 'TASK').trim().toUpperCase().slice(0, 14) || 'TASK';
+  const cleanTag = String(tag || 'OPGAVE').trim().toUpperCase().slice(0, 14) || 'OPGAVE';
 
   const now = new Date();
   const key = localDateKey(now);
@@ -91,7 +93,7 @@ export function addDoneItem({ text, remaining = '', tag = 'TASK' }) {
     text: cleanText,
     remaining: cleanRemaining,
     tag: cleanTag,
-    time: now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    time: now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }),
     createdAt: now.toISOString(),
   };
 

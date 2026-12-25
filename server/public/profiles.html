@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profiles · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="profiles-page">
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Open menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Profiles</span></h1>
+      <span class="badge">Multi-User Space</span>
+    </div>
+    <div class="topbar-meta mono" id="profilesMeta">Loading...</div>
+  </header>
+
+  <main class="profiles-stage">
+    <div class="profiles-header">
+      <h2 id="profilesHeading" class="profiles-title">Who's using InkDeck?</h2>
+      <p id="profilesSubtitle" class="profiles-sub">Each profile has its own isolated plugins (new profiles start blank), playlists, schedules, power plan, gallery, timeline, saved pins, logs, theme &amp; language.</p>
+    </div>
+
+    <div id="profilesGrid" class="profiles-grid" role="list" aria-label="User profiles">
+      <!-- Populated by profiles.js -->
+    </div>
+
+    <div class="profiles-actions">
+      <button type="button" id="btnManageProfiles" class="btn profiles-manage-btn">Manage Profiles</button>
+      <a href="/" class="btn profiles-back-btn">Back to Studio</a>
+    </div>
+  </main>
+
+  <!-- Add / Edit Profile Modal -->
+  <div id="profileModal" class="modal-backdrop" hidden>
+    <div class="modal-box profile-modal-box" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-head">
+        <h3 id="profileModalTitle">Add Profile</h3>
+        <button type="button" id="btnCloseProfileModal" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <form id="profileForm" class="profile-form" autocomplete="off">
+        <div class="profile-preview-row">
+          <div id="modalAvatarPreview" class="profile-avatar-tile preview-only">🦊</div>
+          <div class="profile-form-field">
+            <label for="inpProfileName">Profile Name</label>
+            <input type="text" id="inpProfileName" maxlength="28" placeholder="e.g. Alex, Kids, Office..." required />
+            <small class="hint">Creates a completely isolated workspace in <code class="mono">data/profiles/</code>.</small>
+          </div>
+        </div>
+
+        <div class="profile-form-field">
+          <label>Avatar</label>
+          <div id="avatarPicker" class="emoji-grid"></div>
+        </div>
+
+        <div class="profile-form-field">
+          <label>Color</label>
+          <div id="colorPicker" class="swatch-grid"></div>
+        </div>
+
+        <div class="profile-form-field">
+          <label for="inpProfilePin">Optional 4-Digit PIN Lock</label>
+          <div class="pin-row">
+            <input type="password" id="inpProfilePin" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="Leave blank for no PIN" />
+            <button type="button" id="btnClearPin" class="btn small" hidden>Remove PIN</button>
+          </div>
+          <small id="pinHint" class="hint">Optional lock required before switching into this profile.</small>
+        </div>
+
+        <div id="profileFormError" class="form-error" hidden></div>
+
+        <div class="modal-foot profile-modal-foot">
+          <button type="button" id="btnDeleteProfile" class="btn danger" hidden>Delete Profile</button>
+          <div class="modal-foot-right">
+            <button type="button" id="btnCancelProfileModal" class="btn">Cancel</button>
+            <button type="submit" id="btnSaveProfile" class="btn primary">Save Profile</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PIN Unlock Modal -->
+  <div id="pinModal" class="modal-backdrop" hidden>
+    <div class="modal-box pin-modal-box" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+      <div class="modal-head">
+        <h3 id="pinModalTitle">Enter Profile PIN</h3>
+        <button type="button" id="btnClosePinModal" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="pinForm" class="pin-form" autocomplete="off">
+        <div id="pinTargetPreview" class="pin-target-preview"></div>
+        <input type="password" id="inpUnlockPin" class="pin-big-input mono" inputmode="numeric" maxlength="4" placeholder="••••" autofocus required />
+        <div id="pinError" class="form-error" hidden></div>
+        <div class="modal-foot">
+          <button type="button" id="btnCancelPinModal" class="btn">Cancel</button>
+          <button type="submit" id="btnSubmitPin" class="btn primary">Unlock &amp; Switch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/nav.js"></script>
+  <script src="/profiles.js"></script>
+</body>
+</html>

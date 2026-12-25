@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="da">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,6 +9,9 @@
 <body>
   <header class="topbar">
     <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
       <span class="dot"></span>
       <h1>InkDeck <span>2.0</span></h1>
       <span class="badge">TRMNL OG Standalone</span>
@@ -22,7 +25,7 @@
         <div class="bezel-header">
           <div class="bezel-title-row">
             <span id="activeTitle">Loading...</span>
-            <span id="syncPill" class="sync-pill">Ready</span>
+            <span id="syncPill" class="sync-pill">Klar</span>
           </div>
           <span id="activeStats" class="mono">800&times;480</span>
         </div>
@@ -32,64 +35,64 @@
         </div>
 
         <div id="syncBanner" class="sync-banner">
-          <span id="syncBannerText">Waiting for device status...</span>
+          <span id="syncBannerText">Afventer enheds-status...</span>
           <span id="syncCountdown" class="mono"></span>
         </div>
 
         <div class="bezel-footer">
           <div class="btn-group">
-            <button id="btnPrev" class="btn" title="Previous plugin">&larr; Previous</button>
-            <button id="btnNext" class="btn primary" title="Next plugin">Next &rarr;</button>
-            <button id="btnRender" class="btn">Render again</button>
-            <button id="btnClean" class="btn danger">Clean display</button>
+            <button id="btnPrev" class="btn" title="Forrige plugin i playlisten">&larr; Forrige</button>
+            <button id="btnNext" class="btn primary" title="Næste plugin i playlisten">Næste &rarr;</button>
+            <button id="btnRender" class="btn">Re-Render</button>
+            <button id="btnClean" class="btn danger">Anti-Burn-In Clean</button>
           </div>
           <label class="toggle">
             <input type="checkbox" id="chkRaw" />
-            <span>Raw browser image</span>
+            <span>Rå browser-render</span>
           </label>
         </div>
       </div>
 
       <div class="panel-grid">
         <div class="card">
-          <h2>Device telemetry (TRMNL OG)</h2>
-          <div id="deviceInfo" class="kv-list">No device has synced yet.</div>
+          <h2>Enheds-telemetri (TRMNL OG)</h2>
+          <div id="deviceInfo" class="kv-list">Ingen enhed synkroniseret endnu.</div>
         </div>
         <div class="card" id="powerCard">
           <div class="card-head">
-            <h2>Playback &amp; power</h2>
-            <span id="powerSourcePill" class="plugin-pill">General</span>
+            <h2>Afspilning &amp; Strømbesparelse</h2>
+            <span id="powerSourcePill" class="plugin-pill">Generelt</span>
           </div>
 
           <div class="form-row">
-            <label for="selPlayback">Mode</label>
+            <label for="selPlayback">Tilstand</label>
             <select id="selPlayback">
-              <option value="single">Keep one plugin on screen</option>
-              <option value="playlist">Rotate through playlist</option>
+              <option value="single">Enkelt valgt plugin (bliver på skærmen)</option>
+              <option value="playlist">Automatisk playlist-rotation</option>
             </select>
           </div>
 
           <div class="power-scope-tabs" id="powerScopeTabs">
-            <button type="button" class="scope-tab active" data-scope="global">All playlists</button>
-            <button type="button" class="scope-tab" data-scope="playlist" id="btnScopePlaylist">Per playlist</button>
+            <button type="button" class="scope-tab active" data-scope="global">Generelt (alle)</button>
+            <button type="button" class="scope-tab" data-scope="playlist" id="btnScopePlaylist">Per playliste</button>
           </div>
 
           <div id="playlistPowerToggleWrap" class="pl-power-toggle" hidden>
             <div class="form-row pl-power-picker-row">
-              <label for="selPowerPlaylist">Playlist to configure</label>
-              <select id="selPowerPlaylist" aria-label="Power profile playlist"></select>
+              <label for="selPowerPlaylist">Vælg playliste at justere strømprofil for</label>
+              <select id="selPowerPlaylist" aria-label="Vælg playliste til strømprofil"></select>
               <div id="powerPlHint" class="field-help"></div>
             </div>
             <label class="bool-row">
               <input type="checkbox" id="chkUsePlPower" />
-              <span id="lblUsePlPower">Use a custom power profile for this playlist</span>
+              <span id="lblUsePlPower">Brug egen strømprofil for denne playliste</span>
             </label>
           </div>
 
           <div id="powerControlsBox">
             <div class="form-row">
               <div class="slider-head">
-                <label for="rngSleep">Sleep between updates</label>
+                <label for="rngSleep">Søvntid mellem opdateringer</label>
                 <span id="valSleepLabel" class="mono slider-val">5 min</span>
               </div>
 
@@ -100,9 +103,9 @@
                 <div class="sleep-scale-labels mono">
                   <span>20s</span>
                   <span>5m</span>
-                  <span>1h</span>
-                  <span>12h</span>
-                  <span>7 days</span>
+                  <span>1t</span>
+                  <span>12t</span>
+                  <span>7 dage</span>
                 </div>
               </div>
             </div>
@@ -112,16 +115,16 @@
             <div class="window-save-box">
               <label class="bool-row">
                 <input type="checkbox" id="chkActiveWindow" />
-                <span>Only refresh during selected hours</span>
+                <span>Opdatér kun i et bestemt spænd (spar strøm udenfor)</span>
               </label>
               <div id="windowInputsWrap" class="window-inputs" hidden>
                 <div class="two-col">
                   <div>
-                    <label for="inpWinStart">Start time</label>
+                    <label for="inpWinStart">Aktiv fra kl.</label>
                     <input id="inpWinStart" type="time" value="07:00" />
                   </div>
                   <div>
-                    <label for="inpWinEnd">End time</label>
+                    <label for="inpWinEnd">Aktiv til kl.</label>
                     <input id="inpWinEnd" type="time" value="22:00" />
                   </div>
                 </div>
@@ -136,32 +139,32 @@
 
       <div class="card" id="powerReportCard">
         <div class="card-head">
-          <h2>Power &amp; battery life</h2>
-          <span id="powerReportModePill" class="plugin-pill">7-day estimate</span>
+          <h2>Strømforbrug &amp; Batteriestimat</h2>
+          <span id="powerReportModePill" class="plugin-pill">7-dages estimat</span>
         </div>
 
         <div id="powerKpiGrid" class="power-kpi-grid"></div>
 
         <div class="power-breakdown-head">
-          <span>Usage by playlist</span>
+          <span>Forbrug per playliste</span>
           <span id="powerBaselineNote" class="small-note" style="margin:0"></span>
         </div>
         <div id="powerReportRows" class="power-report-rows"></div>
       </div>
 
       <details class="card usb-details">
-        <summary>First-time USB-C setup</summary>
+        <summary>Avanceret: Førstegangs USB-C opsætning (kun nødvendig hvis enheden ikke har Wi-Fi endnu)</summary>
         <div class="usb-inner">
           <div class="card-head">
-            <span class="small-note" style="margin:0">Once Wi-Fi is configured, the device can sync and receive firmware updates wirelessly.</span>
-            <button id="btnScanPorts" class="btn small">Scan ports</button>
+            <span class="small-note" style="margin:0">Enheden kører 100% trådløst over Wi-Fi inkl. OTA firmware-opdateringer, så du behøver ikke USB-kabel i daglig brug.</span>
+            <button id="btnScanPorts" class="btn small">Scan COM-porte</button>
           </div>
           <div class="usb-grid">
-            <select id="selPort"><option value="">Connect the device and scan</option></select>
+            <select id="selPort"><option value="">Klik Scan COM-porte hvis tilsluttet</option></select>
             <input id="inpSsid" placeholder="Wi-Fi SSID (2.4 GHz)" />
             <input id="inpPass" type="password" placeholder="Wi-Fi Password" />
-            <input id="inpServerUrl" placeholder="http://192.168.1.100:8787" />
-            <button id="btnProvision" class="btn primary">Send to device</button>
+            <input id="inpServerUrl" placeholder="http://192.168.x.x:8787" />
+            <button id="btnProvision" class="btn primary">Send til USB-enhed</button>
           </div>
           <div id="usbStatus" class="mono small-note"></div>
         </div>
@@ -171,56 +174,56 @@
     <aside class="side-col">
       <div class="card">
         <div class="card-head">
-          <h2>Plugins &amp; playlists</h2>
-          <button id="btnReload" class="btn small">Reload</button>
+          <h2>Plugins &amp; Playlister</h2>
+          <button id="btnReload" class="btn small">Genindlæs</button>
         </div>
 
         <div class="playlist-bar">
-          <select id="selPlaylist" aria-label="Choose playlist"></select>
-          <button id="btnOpenSchedule" class="btn small" type="button" title="Schedule playlists">Schedule</button>
-          <button id="btnToggleNewPl" class="btn small primary" type="button">+ New</button>
-          <button id="btnDeletePl" class="btn small" type="button" title="Delete selected playlist">Delete</button>
+          <select id="selPlaylist" aria-label="Vælg playliste"></select>
+          <button id="btnOpenSchedule" class="btn small" type="button" title="Planlæg hvornår playlister vises">Planlæg</button>
+          <button id="btnToggleNewPl" class="btn small primary" type="button">+ Ny</button>
+          <button id="btnDeletePl" class="btn small" type="button" title="Slet valgt playliste">Slet</button>
         </div>
 
         <div id="activeBookingBanner" class="booking-pill-banner" hidden></div>
 
         <div id="newPlaylistBox" class="new-pl-box" hidden>
-          <input id="inpNewPlName" type="text" placeholder="New playlist name..." />
-          <button id="btnCreatePl" class="btn small primary" type="button">Create</button>
+          <input id="inpNewPlName" type="text" placeholder="Navn på ny tom playliste (fx Jul, Kontor)..." />
+          <button id="btnCreatePl" class="btn small primary" type="button">Opret</button>
           <button id="btnCancelPl" class="btn small" type="button">&times;</button>
         </div>
 
-        <p class="hint" id="playlistHint">Select a plugin to display it. Check the plugins you want in this playlist.</p>
+        <p class="hint" id="playlistHint">Klik på et plugin for at vise det på skærmen. Kryds af hvilke plugins der skal være i denne playliste.</p>
         <div id="emptyPlaylistNotice" class="empty-pl-notice" hidden></div>
         <div id="pluginList" class="plugin-list"></div>
       </div>
 
       <div class="card" id="tuningCard">
-        <h2>Settings (<span id="tuningName">-</span>)</h2>
+        <h2>Indstillinger (<span id="tuningName">-</span>)</h2>
 
         <div id="dynamicConfigForm" class="dynamic-form"></div>
 
         <details class="sub-details" open>
-          <summary>Automatic e-paper processing (C++17)</summary>
+          <summary>Automatisk E-Paper AI-Motor (C++17)</summary>
           <div class="sub-inner">
             <div id="adaptiveInfoBox" class="small-note" style="line-height:1.55;">
-              InkDeck analyzes the image to choose gray levels, contrast and dithering.
+              Analyserer automatisk hvert billede, foto, shader og tekst-dashboard med C++17 og vælger selv de bedste nuancer, kontrast og fejlspredning.
             </div>
             <div class="form-row" style="margin-top:8px;">
-              <label for="inpPluginRefresh">Default refresh interval (seconds)</label>
+              <label for="inpPluginRefresh">Plugin standard-interval (sek)</label>
               <input id="inpPluginRefresh" type="number" min="15" max="86400" value="300" />
             </div>
           </div>
         </details>
 
         <details class="sub-details">
-          <summary>Edit raw JSON</summary>
+          <summary>Avanceret: Redigér rå JSON</summary>
           <div class="sub-inner">
             <textarea id="txtConfig" rows="4" class="mono auto-resize"></textarea>
           </div>
         </details>
 
-        <button id="btnApplyTuning" class="btn primary full">Save &amp; refresh</button>
+        <button id="btnApplyTuning" class="btn primary full">Gem &amp; Opdatér Skærm</button>
       </div>
     </aside>
   </main>
@@ -230,28 +233,28 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
       <div class="modal-head">
         <div>
-          <h2 id="schedModalTitle">Playlist schedule</h2>
-          <p class="modal-sub">Choose when each playlist runs. Bookings cannot overlap.</p>
+          <h2 id="schedModalTitle">Playlist Tidsplan &amp; Booking</h2>
+          <p class="modal-sub">Book hvornår hver playliste vises. Allerede reserverede tidsrum kan ikke dobbeltbookes.</p>
         </div>
-        <button id="btnCloseSchedule" class="btn small" type="button">&times; Close</button>
+        <button id="btnCloseSchedule" class="btn small" type="button">&times; Luk</button>
       </div>
 
       <div class="sched-global-row">
         <label class="sched-switch">
           <input type="checkbox" id="chkSchedEnabled" checked />
-          <span>Enable scheduling</span>
+          <span>Automatisk tidsplan aktiv</span>
         </label>
         <div class="sched-fallback">
-          <label for="selFallbackPl">Default playlist</label>
+          <label for="selFallbackPl">Standard når intet er booket:</label>
           <select id="selFallbackPl"></select>
         </div>
       </div>
 
       <div class="timeline-card">
         <div class="timeline-head">
-          <strong>Reserved times (24 hours)</strong>
+          <strong>Reserverede tidsrum (24 timer)</strong>
           <div class="timeline-date-wrap">
-            <label for="inpTimelineDate">Date</label>
+            <label for="inpTimelineDate">Vis dato:</label>
             <input type="date" id="inpTimelineDate" />
           </div>
         </div>
@@ -264,37 +267,37 @@
 
       <form id="scheduleForm" class="sched-form">
         <div id="editBookingBanner" class="edit-booking-banner" hidden>
-          <span id="editBookingLabel">Editing booking...</span>
-          <button type="button" id="btnCancelEditBooking" class="btn small">Cancel edit</button>
+          <span id="editBookingLabel">Redigerer booking...</span>
+          <button type="button" id="btnCancelEditBooking" class="btn small">Annullér redigering</button>
         </div>
 
         <div class="form-row">
           <div class="sched-pl-label-row">
-            <label for="selSchedPl" style="margin-bottom:0">Playlist to show</label>
-            <button type="button" id="btnSchedPlPower" class="link-btn">Edit power profile &rarr;</button>
+            <label for="selSchedPl" style="margin-bottom:0">Playliste der skal vises</label>
+            <button type="button" id="btnSchedPlPower" class="link-btn">Justér strømprofil &rarr;</button>
           </div>
           <select id="selSchedPl"></select>
           <div id="schedPlPowerNote" class="field-help"></div>
         </div>
 
-        <div class="rule-help">Select <strong>Active</strong> to apply a filter or <strong>Ignore</strong> to skip it.</div>
+        <div class="rule-help">Slå <strong>Aktiv</strong> til på de felter der skal gælde — alt med <strong>Ignorér</strong> bliver ikke begrænset.</div>
 
         <!-- Rule 1: Time of day -->
         <div class="rule-card active" data-rule="useTime">
           <div class="rule-head">
             <div>
-              <strong>Time (HH:MM – HH:MM)</strong>
-              <span class="rule-note" data-ignored-text="All hours">Only between selected times</span>
+              <strong>Klokkeslæt (TT:MM – TT:MM)</strong>
+              <span class="rule-note" data-ignored-text="Ignoreret — gælder hele døgnet (00:00–24:00)">Kun i det valgte tidsrum</span>
             </div>
-            <button type="button" class="rule-toggle active" data-rule-toggle="useTime">Active</button>
+            <button type="button" class="rule-toggle active" data-rule-toggle="useTime">Aktiv</button>
           </div>
           <div class="rule-body two-col">
             <div>
-              <label for="inpSchedStartTime">Start</label>
+              <label for="inpSchedStartTime">Fra kl.</label>
               <input id="inpSchedStartTime" type="time" value="08:00" />
             </div>
             <div>
-              <label for="inpSchedEndTime">End</label>
+              <label for="inpSchedEndTime">Til kl.</label>
               <input id="inpSchedEndTime" type="time" value="16:00" />
             </div>
           </div>
@@ -304,20 +307,20 @@
         <div class="rule-card ignored" data-rule="useWeekdays">
           <div class="rule-head">
             <div>
-              <strong>Weekdays</strong>
-              <span class="rule-note" data-ignored-text="Every weekday">Only on selected weekdays</span>
+              <strong>Ugedage</strong>
+              <span class="rule-note" data-ignored-text="Ignoreret — gælder alle ugedage">Kun valgte ugedage</span>
             </div>
-            <button type="button" class="rule-toggle" data-rule-toggle="useWeekdays">Ignore</button>
+            <button type="button" class="rule-toggle" data-rule-toggle="useWeekdays">Ignorér</button>
           </div>
           <div class="rule-body">
             <div class="dow-picker" id="dowPicker">
-              <button type="button" class="dow-btn active" data-dow="1">Mon</button>
-              <button type="button" class="dow-btn active" data-dow="2">Tue</button>
-              <button type="button" class="dow-btn active" data-dow="3">Wed</button>
-              <button type="button" class="dow-btn active" data-dow="4">Thu</button>
-              <button type="button" class="dow-btn active" data-dow="5">Fri</button>
-              <button type="button" class="dow-btn" data-dow="6">Sat</button>
-              <button type="button" class="dow-btn" data-dow="0">Sun</button>
+              <button type="button" class="dow-btn active" data-dow="1">Man</button>
+              <button type="button" class="dow-btn active" data-dow="2">Tir</button>
+              <button type="button" class="dow-btn active" data-dow="3">Ons</button>
+              <button type="button" class="dow-btn active" data-dow="4">Tor</button>
+              <button type="button" class="dow-btn active" data-dow="5">Fre</button>
+              <button type="button" class="dow-btn" data-dow="6">Lør</button>
+              <button type="button" class="dow-btn" data-dow="0">Søn</button>
             </div>
           </div>
         </div>
@@ -326,18 +329,18 @@
         <div class="rule-card ignored" data-rule="useMonthDays">
           <div class="rule-head">
             <div>
-              <strong>Day of month</strong>
-              <span class="rule-note" data-ignored-text="All days of the month">Repeat this range each month</span>
+              <strong>Månedlig (dag i måneden)</strong>
+              <span class="rule-note" data-ignored-text="Ignoreret — gælder alle dage i måneden">Kun mellem disse datoer hver måned</span>
             </div>
-            <button type="button" class="rule-toggle" data-rule-toggle="useMonthDays">Ignore</button>
+            <button type="button" class="rule-toggle" data-rule-toggle="useMonthDays">Ignorér</button>
           </div>
           <div class="rule-body two-col">
             <div>
-              <label for="inpMonthDayStart">Start day (1–31)</label>
+              <label for="inpMonthDayStart">Fra dag (1–31)</label>
               <input id="inpMonthDayStart" type="number" min="1" max="31" value="1" />
             </div>
             <div>
-              <label for="inpMonthDayEnd">End day (1–31)</label>
+              <label for="inpMonthDayEnd">Til dag (1–31)</label>
               <input id="inpMonthDayEnd" type="number" min="1" max="31" value="5" />
             </div>
           </div>
@@ -347,33 +350,33 @@
         <div class="rule-card ignored" data-rule="useYearRange">
           <div class="rule-head">
             <div>
-              <strong>Annual date range</strong>
-              <span class="rule-note" data-ignored-text="All year">Repeat each year</span>
+              <strong>Årlig dato / måned</strong>
+              <span class="rule-note" data-ignored-text="Ignoreret — gælder hele året">Kun i denne årlige periode</span>
             </div>
-            <button type="button" class="rule-toggle" data-rule-toggle="useYearRange">Ignore</button>
+            <button type="button" class="rule-toggle" data-rule-toggle="useYearRange">Ignorér</button>
           </div>
           <div class="rule-body two-col">
             <div>
-              <label>Start date</label>
+              <label>Fra dato (årligt)</label>
               <div class="two-col">
-                <input id="inpYearStartDay" type="number" min="1" max="31" value="1" title="Day" />
+                <input id="inpYearStartDay" type="number" min="1" max="31" value="1" title="Dag" />
                 <select id="selYearStartMonth">
-                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
-                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
-                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
-                  <option value="10">October</option><option value="11">November</option><option value="12" selected>December</option>
+                  <option value="1">Januar</option><option value="2">Februar</option><option value="3">Marts</option>
+                  <option value="4">April</option><option value="5">Maj</option><option value="6">Juni</option>
+                  <option value="7">Juli</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10">Oktober</option><option value="11">November</option><option value="12" selected>December</option>
                 </select>
               </div>
             </div>
             <div>
-              <label>End date</label>
+              <label>Til dato (årligt)</label>
               <div class="two-col">
-                <input id="inpYearEndDay" type="number" min="1" max="31" value="26" title="Day" />
+                <input id="inpYearEndDay" type="number" min="1" max="31" value="26" title="Dag" />
                 <select id="selYearEndMonth">
-                  <option value="1">January</option><option value="2">February</option><option value="3">March</option>
-                  <option value="4">April</option><option value="5">May</option><option value="6">June</option>
-                  <option value="7">July</option><option value="8">August</option><option value="9">September</option>
-                  <option value="10">October</option><option value="11">November</option><option value="12" selected>December</option>
+                  <option value="1">Januar</option><option value="2">Februar</option><option value="3">Marts</option>
+                  <option value="4">April</option><option value="5">Maj</option><option value="6">Juni</option>
+                  <option value="7">Juli</option><option value="8">August</option><option value="9">September</option>
+                  <option value="10">Oktober</option><option value="11">November</option><option value="12" selected>December</option>
                 </select>
               </div>
             </div>
@@ -384,36 +387,37 @@
         <div class="rule-card ignored" data-rule="usePeriod">
           <div class="rule-head">
             <div>
-              <strong>Specific date range</strong>
-              <span class="rule-note" data-ignored-text="No date limits">Only between these dates and times</span>
+              <strong>Bestemt periode (Fra – Til)</strong>
+              <span class="rule-note" data-ignored-text="Ignoreret — ingen fast start/slut dato">Kun mellem eksakt start og slut</span>
             </div>
-            <button type="button" class="rule-toggle" data-rule-toggle="usePeriod">Ignore</button>
+            <button type="button" class="rule-toggle" data-rule-toggle="usePeriod">Ignorér</button>
           </div>
           <div class="rule-body two-col">
             <div>
-              <label for="inpPeriodStart">Start date &amp; time</label>
+              <label for="inpPeriodStart">Fra dato &amp; kl.</label>
               <input id="inpPeriodStart" type="datetime-local" />
             </div>
             <div>
-              <label for="inpPeriodEnd">End date &amp; time</label>
+              <label for="inpPeriodEnd">Til dato &amp; kl.</label>
               <input id="inpPeriodEnd" type="datetime-local" />
             </div>
           </div>
         </div>
 
-        <div id="schedCheckBox" class="sched-check-box">Checking availability...</div>
+        <div id="schedCheckBox" class="sched-check-box">Tjekker tilgængelighed...</div>
 
-        <button type="submit" id="btnSaveBooking" class="btn primary full">Book time</button>
+        <button type="submit" id="btnSaveBooking" class="btn primary full">Book tidsrum</button>
       </form>
 
       <div class="sched-list-section">
-        <h3>All bookings (<span id="schedCountLbl">0</span>)</h3>
+        <h3>Alle reserverede bookinger (<span id="schedCountLbl">0</span>)</h3>
         <div id="schedList" class="sched-list"></div>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inspiration · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Inspiration</span></h1>
+      <span class="badge">Pinterest-væg</span>
+    </div>
+    <div class="topbar-meta mono" id="inspMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Inspiration til nye plugins</h2>
+        <p class="hero-sub">
+          Hentet fra offentlige TRMNL <strong>recipes</strong> og <strong>plugins</strong>.
+          Pin dine favoritter og kopiér en klar <strong>AI-agent prompt</strong> for at bygge din egen forbedrede
+          HTML/CSS/JS-udgave i InkDeck.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="btnRefreshFeed" class="btn primary">Hent nyeste</button>
+        <button type="button" id="btnLoadMore" class="btn">Hent flere sider</button>
+      </div>
+    </section>
+
+    <div id="inspNotice" class="insp-notice" hidden></div>
+
+    <section class="gallery-toolbar card">
+      <input type="search" id="inpSearch" class="toolbar-search" placeholder="Søg titel, beskrivelse eller skaber..." />
+      <div class="filter-pills" id="typePills">
+        <button type="button" class="pill-btn active" data-type="all">Alle</button>
+        <button type="button" class="pill-btn" data-type="recipe">Recipes</button>
+        <button type="button" class="pill-btn" data-type="plugin">Plugins</button>
+        <button type="button" class="pill-btn" data-type="pinned">Pinned ★</button>
+      </div>
+      <label class="toggle dark-toggle">
+        <input type="checkbox" id="chkOnlyScreen" />
+        <span>Kun med skærmbilleder</span>
+      </label>
+    </section>
+
+    <section id="pinBoard" class="pin-masonry">
+      <div class="empty-box">Henter inspiration fra trmnl.com...</div>
+    </section>
+  </main>
+
+  <!-- Detail Lightbox -->
+  <div id="pinModal" class="modal-backdrop" hidden>
+    <div class="lightbox-card" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+      <div class="lb-head">
+        <div>
+          <strong id="pmTitle"></strong>
+          <div id="pmMeta" class="mono lb-meta"></div>
+        </div>
+        <div class="lb-head-actions">
+          <a id="pmSourceLink" class="btn small" target="_blank" rel="noopener noreferrer">Åbn på TRMNL ↗</a>
+          <button type="button" id="pmClose" class="btn small">&times; Luk</button>
+        </div>
+      </div>
+      <div class="lb-stage single">
+        <img id="pmImg" alt="TRMNL inspiration preview" />
+      </div>
+      <div class="lb-foot">
+        <span id="pmDesc"></span>
+        <div class="btn-group">
+          <button type="button" id="pmPinBtn" class="btn small">Pin ★</button>
+          <button type="button" id="pmPromptBtn" class="btn small primary">Kopiér AI-prompt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/inspiration.js"></script>
+</body>
+</html>

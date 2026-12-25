@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from './config.js';
+import { getActiveDataDir } from './config.js';
 
-const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const getStateFile = () => path.join(getActiveDataDir(), 'state.json');
 
 const DEFAULT_STATE = {
   version: '2.0.0',
@@ -66,9 +66,11 @@ export class StateStore {
   }
 
   load() {
+    this.state = structuredClone(DEFAULT_STATE);
     try {
-      if (fs.existsSync(STATE_FILE)) {
-        const raw = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+      const stateFile = getStateFile();
+      if (fs.existsSync(stateFile)) {
+        const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
         this.state = {
           ...structuredClone(DEFAULT_STATE),
           ...raw,
@@ -141,7 +143,7 @@ export class StateStore {
 
   createPlaylist(name, items = [], activate = false) {
     const cleanName = String(name || '').trim();
-    if (!cleanName) throw new Error('Enter a playlist name');
+    if (!cleanName) throw new Error('Playlisten skal have et navn');
     let id = slugifyPlaylistName(cleanName);
     let n = 2;
     while (this.state.playlists[id]) {
@@ -163,8 +165,8 @@ export class StateStore {
 
   deletePlaylist(id) {
     const keys = Object.keys(this.state.playlists);
-    if (!this.state.playlists[id]) throw new Error(`Playlist not found: ${id}`);
-    if (keys.length <= 1) throw new Error('Keep at least one playlist');
+    if (!this.state.playlists[id]) throw new Error(`Playlist ikke fundet: ${id}`);
+    if (keys.length <= 1) throw new Error('Du skal beholde mindst én playliste');
     delete this.state.playlists[id];
     // Clean up any schedules belonging to the deleted playlist
     this.state.schedules = (this.state.schedules || []).filter((s) => s.playlistId !== id);
@@ -181,10 +183,12 @@ export class StateStore {
 
   save() {
     this.syncLegacyPlaylistField();
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const tmp = `${STATE_FILE}.tmp`;
+    const dataDir = getActiveDataDir();
+    const stateFile = getStateFile();
+    fs.mkdirSync(dataDir, { recursive: true });
+    const tmp = `${stateFile}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, STATE_FILE);
+    fs.renameSync(tmp, stateFile);
   }
 
   addEvent(type, details) {

@@ -1,14 +1,28 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from '../../server/src/config.js';
-import { photoUrl } from '../../server/src/photos.js';
+import { fileURLToPath } from 'node:url';
+import { getActiveDataDir } from '../../server/src/config.js';
 
-const STATE_PATH = path.join(DATA_DIR, 'family-polaroid-state.json');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ASSETS_DIR = path.join(__dirname, 'assets');
+const getStatePath = () => path.join(getActiveDataDir(), 'family-polaroid-state.json');
+
+const CONFIG_KEY_BY_FILE = {
+  'andreas.jpg': 'name_andreas',
+  'asle.jpg': 'name_asle',
+  'fætter (2).jpg': 'name_faetter_2',
+  'fætter.jpg': 'name_faetter',
+  'ida.jpg': 'name_ida',
+  'kusine.jpg': 'name_kusine',
+  'malou.jpg': 'name_malou',
+  'mathias.jpg': 'name_mathias',
+  'vilde.jpg': 'name_vilde',
+};
 
 function defaultLabelFromFilename(filename) {
   const stem = path.basename(filename, path.extname(filename)).trim();
-  if (!stem) return 'Family';
+  if (!stem) return 'Familie';
   return stem.charAt(0).toUpperCase() + stem.slice(1);
 }
 
@@ -33,20 +47,33 @@ function shuffleArray(arr) {
 
 function readState() {
   try {
-    if (!fs.existsSync(STATE_PATH)) return null;
-    return JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+    const statePath = getStatePath();
+    if (!fs.existsSync(statePath)) return null;
+    return JSON.parse(fs.readFileSync(statePath, 'utf8'));
   } catch {
     return null;
   }
 }
 
 function writeState(st) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STATE_PATH, JSON.stringify(st, null, 2), 'utf8');
+  const dataDir = getActiveDataDir();
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(getStatePath(), JSON.stringify(st, null, 2), 'utf8');
 }
 
 export default async function fetchData({ config }) {
-  const files = Array.from({ length: 9 }, (_, i) => `photo${i + 1}.jpg`);
+  if (!fs.existsSync(ASSETS_DIR)) {
+    throw new Error(`Familiebilleder mangler: ${ASSETS_DIR}`);
+  }
+
+  const files = fs
+    .readdirSync(ASSETS_DIR)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b, 'da'));
+
+  if (files.length === 0) {
+    throw new Error('Ingen familiebilleder fundet i assets/');
+  }
 
   const todayKey = localDateKey();
   let st = readState();
@@ -91,12 +118,21 @@ export default async function fetchData({ config }) {
     featuredFile = previewFocus;
   }
 
-  const photos = files.map((file, i) => ({
-    file,
-    label: String(config?.[`name_${i + 1}`] || '').trim() || defaultLabelFromFilename(file),
-    isFeatured: file === featuredFile,
-    dataUrl: photoUrl(file, i + 1),
-  }));
+  const photos = files.map((file) => {
+    const ext = path.extname(file).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const fullPath = path.join(ASSETS_DIR, file);
+    const b64 = fs.readFileSync(fullPath).toString('base64');
+    const cfgKey = CONFIG_KEY_BY_FILE[file];
+    const customName = cfgKey ? String(config?.[cfgKey] || '').trim() : '';
+    const label = customName || defaultLabelFromFilename(file);
+    return {
+      file,
+      label,
+      isFeatured: file === featuredFile,
+      dataUrl: `data:${mime};base64,${b64}`,
+    };
+  });
 
   const featuredObj = photos.find((p) => p.isFeatured) || photos[0];
 

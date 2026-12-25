@@ -4,18 +4,19 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { DATA_DIR } from '../../server/src/config.js';
+import { getActiveDataDir } from '../../server/src/config.js';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXE_PATH = path.join(__dirname, 'native', 'stripe_gen.exe');
-const CACHE_PATH = path.join(DATA_DIR, 'stripe-gallery-cache.json');
-const SVG_TMP_PATH = path.join(DATA_DIR, 'stripe-gallery-current.svg');
+const getCachePath = () => path.join(getActiveDataDir(), 'stripe-gallery-cache.json');
+const getSvgTmpPath = () => path.join(getActiveDataDir(), 'stripe-gallery-current.svg');
 
 function readCache() {
   try {
-    if (!fs.existsSync(CACHE_PATH)) return null;
-    return JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8'));
+    const cachePath = getCachePath();
+    if (!fs.existsSync(cachePath)) return null;
+    return JSON.parse(fs.readFileSync(cachePath, 'utf8'));
   } catch {
     return null;
   }
@@ -23,8 +24,8 @@ function readCache() {
 
 function writeCache(entry) {
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(CACHE_PATH, JSON.stringify(entry), 'utf8');
+    fs.mkdirSync(getActiveDataDir(), { recursive: true });
+    fs.writeFileSync(getCachePath(), JSON.stringify(entry), 'utf8');
   } catch {
     // Non-fatal
   }
@@ -37,15 +38,16 @@ export default async function fetchData({ config }) {
   const ttlMs = cacheMinutes * 60 * 1000;
 
   const cached = readCache();
+  const svgTmpPath = getSvgTmpPath();
   if (
     cached &&
     cached.meta &&
     cached.seedArg === seedArg &&
     cached.familyArg === familyArg &&
-    fs.existsSync(SVG_TMP_PATH) &&
+    fs.existsSync(svgTmpPath) &&
     Date.now() - Number(cached.createdAtMs || 0) < ttlMs
   ) {
-    const svgBuf = fs.readFileSync(SVG_TMP_PATH);
+    const svgBuf = fs.readFileSync(svgTmpPath);
     return {
       ...cached.meta,
       edition: cached.edition || 1,
@@ -55,7 +57,7 @@ export default async function fetchData({ config }) {
   }
 
   if (!fs.existsSync(EXE_PATH)) {
-    throw new Error(`Native C++17 stripe generator missing: ${EXE_PATH}`);
+    throw new Error(`Native C++17 stripe generator mangler: ${EXE_PATH}`);
   }
 
   const nextEdition = (Number(cached?.edition || 0) % 999) + 1;
@@ -67,15 +69,15 @@ export default async function fetchData({ config }) {
       .digest('hex')
       .slice(0, 16);
 
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const { stdout } = await execFileAsync(EXE_PATH, [effectiveSeed, SVG_TMP_PATH, familyArg], {
+  fs.mkdirSync(getActiveDataDir(), { recursive: true });
+  const { stdout } = await execFileAsync(EXE_PATH, [effectiveSeed, svgTmpPath, familyArg], {
     timeout: 10000,
     maxBuffer: 2 * 1024 * 1024,
     windowsHide: true,
   });
 
   const meta = JSON.parse(stdout.trim());
-  const svgBuf = fs.readFileSync(SVG_TMP_PATH);
+  const svgBuf = fs.readFileSync(svgTmpPath);
   const generatedAt = new Date().toISOString();
 
   writeCache({

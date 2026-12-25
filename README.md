@@ -82,8 +82,8 @@ flowchart LR
 
 ## Core Features
 
-> **What's New in InkDeck 2.0 (Dashboard & Platform Roadmap):**
-> The dashboard & server milestone jumped from `1.0.0` to **`2.0.0`** to reflect major additions including the full hamburger navigation drawer, auto-updating **Plugin Gallery** (`/gallery`), permanent **Year Timeline** (`/timeline`), **Year Calendar** (`/calendar`), Pinterest-style **Inspiration Board** (`/inspiration`) & **Saved Pins** (`/saved`), **Recharge Planner** (`/recharge`), **Device Health & Log** (`/health`), **JSON Backup & Restore** (`/backup`), **Theme Studio** (`/themes` with strict Light/Dark procedural generator), **Settings** (`/settings` + full DA/EN i18n), **Netflix-style Multi-Profile System** (`/profiles` with PIN lock & isolated blank per-profile plugin storage), and the 800×480 **Plugin Sketchpad & AI Prompt Builder** (`/sketch`). *(Note: some of these 2.0 Studio pages are currently developed in the local workspace and are being staged into this English public mirror incrementally.)*
+> **What's New in InkDeck 2.0:**
+> The dashboard & server jumped from `1.0.0` to **`2.0.0`** with a full hamburger navigation drawer, auto-updating **Plugin Gallery** (`/gallery`), permanent **Year Timeline** (`/timeline`), **Year Calendar** (`/calendar`), Pinterest-style **Inspiration Board** (`/inspiration`) & **Saved Pins** (`/saved`), **Recharge Planner** (`/recharge`), **Device Health & Log** (`/health`), **JSON Backup & Restore** (`/backup`), **Theme Studio** (`/themes` with strict Light/Dark procedural generator), **Settings** (`/settings` + full DA/EN i18n), **Netflix-style Multi-Profile System** (`/profiles` with PIN lock & isolated blank per-profile plugin storage), and the 800×480 **Plugin Sketchpad & AI Prompt Builder** (`/sketch`).
 
 ### InkDeck Studio (Web Control Panel)
 

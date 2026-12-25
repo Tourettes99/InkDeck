@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATA_DIR } from '../../server/src/config.js';
+import { getActiveDataDir } from '../../server/src/config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PHRASES_PATH = path.join(__dirname, 'phrases.json');
-const STATE_PATH = path.join(DATA_DIR, 'morning-phrases-state.json');
+const getStatePath = () => path.join(getActiveDataDir(), 'morning-phrases-state.json');
 
 let cachedPhrases = null;
 
@@ -18,8 +18,9 @@ function loadPhrases() {
 
 function loadState() {
   try {
-    if (fs.existsSync(STATE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+    const statePath = getStatePath();
+    if (fs.existsSync(statePath)) {
+      const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
       return {
         nextIndex: Number.isInteger(parsed.nextIndex) ? parsed.nextIndex : 0,
         cycleNumber: Number.isInteger(parsed.cycleNumber) && parsed.cycleNumber >= 1 ? parsed.cycleNumber : 1,
@@ -41,8 +42,8 @@ function loadState() {
 }
 
 function saveState(st) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STATE_PATH, JSON.stringify(st, null, 2), 'utf8');
+  fs.mkdirSync(getActiveDataDir(), { recursive: true });
+  fs.writeFileSync(getStatePath(), JSON.stringify(st, null, 2), 'utf8');
 }
 
 function getWallClockInTz(date, timeZone) {

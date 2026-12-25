@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Årstidslinje · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Årstidslinje</span></h1>
+      <span class="badge">Årets overblik</span>
+    </div>
+    <div class="topbar-meta mono" id="timelineMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2 id="heroYearTitle">Dit år med InkDeck</h2>
+        <p class="hero-sub">
+          En samlet tidslinje over alt, hvad din TRMNL OG har vist gennem året — gemt permanent i
+          <code class="mono">data/year-timeline.json</code>.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <select id="selYear" class="toolbar-select" aria-label="Vælg år"></select>
+        <a href="/gallery" class="btn">Åbn plugin-galleri &rarr;</a>
+      </div>
+    </section>
+
+    <section id="timelineKpis" class="kpi-strip"></section>
+
+    <section id="topHighlightCard" class="highlight-banner card" hidden></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>365-dages aktivitetskort</h2>
+        <span id="heatmapLegend" class="heatmap-legend">
+          <span>Mindre</span>
+          <i class="hm-lvl-0"></i>
+          <i class="hm-lvl-1"></i>
+          <i class="hm-lvl-2"></i>
+          <i class="hm-lvl-3"></i>
+          <i class="hm-lvl-4"></i>
+          <span>Mere</span>
+        </span>
+      </div>
+      <div class="heatmap-scroll">
+        <div id="yearHeatmap" class="year-heatmap"></div>
+      </div>
+      <div id="heatmapTip" class="heatmap-hint mono">Hold musen over en dag for detaljer — klik for at filtrere tidslinjen.</div>
+    </section>
+
+    <section class="timeline-two-col">
+      <div class="card">
+        <div class="card-head">
+          <h2>Visninger pr. måned</h2>
+          <span class="mono muted-sm">Klik en måned for filter</span>
+        </div>
+        <div id="monthBars" class="month-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Top plugins i år</h2>
+          <span id="topCountLabel" class="mono muted-sm"></span>
+        </div>
+        <div id="topPluginsList" class="top-plugins-list"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head timeline-feed-head">
+        <div>
+          <h2>Kronologisk tidslinje</h2>
+          <div id="feedCountLabel" class="mono muted-sm"></div>
+        </div>
+        <div class="feed-filters">
+          <select id="selMonthFilter" class="toolbar-select" aria-label="Filtrér måned">
+            <option value="">Alle måneder</option>
+          </select>
+          <select id="selPluginFilter" class="toolbar-select" aria-label="Filtrér plugin">
+            <option value="">Alle plugins</option>
+          </select>
+          <button type="button" id="btnResetFilters" class="btn small" hidden>Nulstil filter</button>
+        </div>
+      </div>
+      <div id="timelineFeed" class="timeline-feed"></div>
+      <div class="feed-more-wrap">
+        <button type="button" id="btnLoadMore" class="btn" hidden>Vis flere</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/timeline.js"></script>
+</body>
+</html>

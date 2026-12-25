@@ -4,13 +4,13 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { DATA_DIR } from '../../server/src/config.js';
+import { getActiveDataDir } from '../../server/src/config.js';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXE_PATH = path.join(__dirname, 'native', 'manga_gen.exe');
-const STATE_PATH = path.join(DATA_DIR, 'fox-manga-state.json');
-const TONE_PATH = path.join(DATA_DIR, 'fox-manga-tone.rgba');
+const getStatePath = () => path.join(getActiveDataDir(), 'fox-manga-state.json');
+const getTonePath = () => path.join(getActiveDataDir(), 'fox-manga-tone.rgba');
 
 function localDateKey(date = new Date()) {
   const fmt = new Intl.DateTimeFormat('en-CA', {
@@ -24,16 +24,17 @@ function localDateKey(date = new Date()) {
 
 function readState() {
   try {
-    if (!fs.existsSync(STATE_PATH)) return null;
-    return JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+    const statePath = getStatePath();
+    if (!fs.existsSync(statePath)) return null;
+    return JSON.parse(fs.readFileSync(statePath, 'utf8'));
   } catch {
     return null;
   }
 }
 
 function writeState(st) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STATE_PATH, JSON.stringify(st, null, 2), 'utf8');
+  fs.mkdirSync(getActiveDataDir(), { recursive: true });
+  fs.writeFileSync(getStatePath(), JSON.stringify(st, null, 2), 'utf8');
 }
 
 async function generateCampaign(seedHex, campaignNumber) {
@@ -47,7 +48,7 @@ async function generateCampaign(seedHex, campaignNumber) {
 
 export default async function fetchData({ config }) {
   if (!fs.existsSync(EXE_PATH)) {
-    throw new Error(`Native C++17 manga generator missing: ${EXE_PATH}`);
+    throw new Error(`Native C++17 manga generator mangler: ${EXE_PATH}`);
   }
 
   const todayKey = localDateKey();
@@ -104,13 +105,14 @@ export default async function fetchData({ config }) {
   const chapter = st.campaign.chapters[activeIdx];
 
   // Invoke C++17 procedural manga screentone, paper fiber & cloud atmospheric tensor!
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tonePath = getTonePath();
+  fs.mkdirSync(getActiveDataDir(), { recursive: true });
   await execFileAsync(
     EXE_PATH,
-    ['tone', st.campaign.seed, String(activeIdx), String(chapter.mood || 0), TONE_PATH],
+    ['tone', st.campaign.seed, String(activeIdx), String(chapter.mood || 0), tonePath],
     { timeout: 8000, windowsHide: true }
   );
-  const toneB64 = fs.readFileSync(TONE_PATH).toString('base64');
+  const toneB64 = fs.readFileSync(tonePath).toString('base64');
 
   return {
     todayKey,

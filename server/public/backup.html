@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Backup &amp; Gendan · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Backup</span></h1>
+      <span class="badge">Eksport &amp; Gendan</span>
+    </div>
+    <div class="topbar-meta mono" id="backupMeta">Klar</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Backup &amp; gendan</h2>
+        <p class="hero-sub">
+          Samler alle dine playlister, bookinger, strømprofiler, tidslinje, pins og logs i én JSON-fil.
+          Ved gendannelse oprettes automatisk et sikkerheds-snapshot i <code class="mono">data/backups/</code> først.
+        </p>
+      </div>
+    </section>
+
+    <section class="util-grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>Eksportér backup</h2>
+          <span class="mono muted-sm" id="totalSizeLbl"></span>
+        </div>
+        <div id="backupFileList" class="backup-list">Indlæser...</div>
+        <button type="button" id="btnExport" class="btn primary full">Download JSON-backup</button>
+      </div>
+
+      <div class="card">
+        <h2>Gendan fra backup-fil</h2>
+        <label class="file-drop" for="inpImportFile">
+          <input id="inpImportFile" type="file" accept=".json,application/json" hidden />
+          <span id="importDropLbl">Klik her for at vælge en <code class="mono">inkdeck-backup-*.json</code> fil</span>
+        </label>
+        <div id="importPreview" class="backup-list" hidden></div>
+        <button type="button" id="btnRestore" class="btn danger full" disabled>Gendan valgte filer</button>
+
+        <div style="margin-top:20px">
+          <h3 style="font-size:13px;margin:0 0 8px">Seneste sikkerheds-snapshots</h3>
+          <div id="snapshotList" class="muted-sm mono">Ingen snapshots endnu.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/backup.js"></script>
+</body>
+</html>

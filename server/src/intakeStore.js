@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DATA_DIR } from './config.js';
+import { getActiveDataDir } from './config.js';
 
-const INTAKE_FILE = path.join(DATA_DIR, 'intake-log.json');
+const getIntakeFile = () => path.join(getActiveDataDir(), 'intake-log.json');
 
 export const DEFAULT_BOXES = [
-  { id: 'meals', name: 'Meals' },
-  { id: 'water', name: 'Water / glass' },
-  { id: 'coffee', name: 'Coffee / tea' },
-  { id: 'soda', name: 'Soda / can' },
+  { id: 'meals', name: 'Måltider' },
+  { id: 'water', name: 'Vand / Glas' },
+  { id: 'coffee', name: 'Kaffe / Te' },
+  { id: 'soda', name: 'Sodavand / Dåse' },
 ];
 
 export function localDateKey(date = new Date()) {
@@ -23,7 +23,7 @@ export function localDateKey(date = new Date()) {
 }
 
 function localTimeHm(date = new Date()) {
-  const fmt = new Intl.DateTimeFormat('en-GB', {
+  const fmt = new Intl.DateTimeFormat('da-DK', {
     timeZone: 'Europe/Copenhagen',
     hour: '2-digit',
     minute: '2-digit',
@@ -54,8 +54,9 @@ function normalizeBoxes(rawBoxes) {
 
 function readDb() {
   try {
-    if (fs.existsSync(INTAKE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(INTAKE_FILE, 'utf8'));
+    const file = getIntakeFile();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (parsed && typeof parsed.days === 'object') {
         return {
           version: 2,
@@ -75,14 +76,15 @@ function readDb() {
 }
 
 function writeDb(db) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const file = getIntakeFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   const keys = Object.keys(db.days).sort();
   if (keys.length > 60) {
     for (const oldKey of keys.slice(0, keys.length - 60)) {
       delete db.days[oldKey];
     }
   }
-  fs.writeFileSync(INTAKE_FILE, JSON.stringify(db, null, 2), 'utf8');
+  fs.writeFileSync(file, JSON.stringify(db, null, 2), 'utf8');
 }
 
 function slugifyBoxId(name, existingIds) {
@@ -140,10 +142,10 @@ export function getIntakeSummary(now = new Date()) {
 
 export function addIntakeBox(name, now = new Date()) {
   const cleanName = String(name || '').trim().slice(0, 28);
-  if (!cleanName) throw new Error('Name your counter');
+  if (!cleanName) throw new Error('Skriv et navn til firkanten');
   const db = readDb();
   if (db.boxes.length >= 12) {
-    throw new Error('The display fits up to 12 counters');
+    throw new Error('Maks 12 firkanter så alt forbliver skarpt på e-paper skærmen');
   }
   const existingIds = new Set(db.boxes.map((b) => b.id));
   const id = slugifyBoxId(cleanName, existingIds);
@@ -154,10 +156,10 @@ export function addIntakeBox(name, now = new Date()) {
 
 export function renameIntakeBox(id, newName, now = new Date()) {
   const cleanName = String(newName || '').trim().slice(0, 28);
-  if (!cleanName) throw new Error('Enter a name');
+  if (!cleanName) throw new Error('Navnet må ikke være tomt');
   const db = readDb();
   const box = db.boxes.find((b) => b.id === id);
-  if (!box) throw new Error('Counter not found');
+  if (!box) throw new Error('Firkant ikke fundet');
   box.name = cleanName;
   writeDb(db);
   return { box, summary: getIntakeSummary(now) };
@@ -166,10 +168,10 @@ export function renameIntakeBox(id, newName, now = new Date()) {
 export function deleteIntakeBox(id, now = new Date()) {
   const db = readDb();
   if (db.boxes.length <= 1) {
-    throw new Error('Keep at least one counter');
+    throw new Error('Der skal mindst være 1 firkant tilbage');
   }
   const idx = db.boxes.findIndex((b) => b.id === id);
-  if (idx < 0) throw new Error('Counter not found');
+  if (idx < 0) throw new Error('Firkant ikke fundet');
   const [removed] = db.boxes.splice(idx, 1);
   writeDb(db);
   return { removed, summary: getIntakeSummary(now) };
@@ -179,7 +181,7 @@ export function bumpIntakeCount(key, delta = 1, now = new Date()) {
   const db = readDb();
   const box = db.boxes.find((b) => b.id === key);
   if (!box) {
-    throw new Error(`Unknown counter: ${key}`);
+    throw new Error(`Ukendt firkant: ${key}`);
   }
   const step = Number(delta) < 0 ? -1 : 1;
   const todayKey = localDateKey(now);

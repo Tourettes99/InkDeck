@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Årskalender · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Årskalender</span></h1>
+      <span class="badge">Playliste-plan</span>
+    </div>
+    <div class="topbar-meta mono" id="calMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2 id="calTitle">Årskalender &amp; planlægger</h2>
+        <p class="hero-sub">Hele årets playliste-bookinger samlet på én side. Klik på en dag for at se tidsplanen time for time.</p>
+      </div>
+      <div class="hero-actions">
+        <select id="selCalYear" class="toolbar-select" aria-label="Vælg år"></select>
+        <a href="/" class="btn primary">Redigér bookinger i Studio</a>
+      </div>
+    </section>
+
+    <section class="gallery-toolbar card">
+      <div class="filter-pills" id="calFilterPills">
+        <button type="button" class="pill-btn active" data-pl="all">Alle playlister</button>
+      </div>
+      <select id="selCalMatchMode" class="toolbar-select" aria-label="Filtertilstand">
+        <option value="any">Alle dage hvor playlisten kører</option>
+        <option value="dominant">Kun dage hvor den fylder mest</option>
+      </select>
+      <select id="selCalMonth" class="toolbar-select" aria-label="Vælg måned">
+        <option value="all">Hele året (12 mdr.)</option>
+      </select>
+      <span id="calMatchSummary" class="mono muted-sm"></span>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Playliste-farvekoder</h2>
+        <span id="calSchedState" class="status-chip ok">—</span>
+      </div>
+      <div id="calLegend" class="cal-legend"></div>
+    </section>
+
+    <section id="dayDetailCard" class="card" hidden>
+      <div class="card-head">
+        <h2 id="dayDetailTitle">Valgt dag</h2>
+        <button type="button" id="btnCloseDay" class="btn small">Luk</button>
+      </div>
+      <div id="dayDetailBlocks" class="cal-block-list"></div>
+    </section>
+
+    <section id="calYearGrid" class="cal-year-grid"></section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/calendar.js"></script>
+</body>
+</html>

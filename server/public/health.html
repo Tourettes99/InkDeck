@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Enhedsstatus &amp; Log · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Enhedsstatus</span></h1>
+      <span class="badge">Health &amp; Sync Log</span>
+    </div>
+    <div class="topbar-meta mono" id="healthMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Enhedsstatus &amp; synk-log</h2>
+        <p class="hero-sub">Følg batteri, Wi-Fi-signal, firmware, refreshes og søg i de seneste server- og enhedshændelser.</p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="btnRefreshHealth" class="btn">Opdatér</button>
+        <a href="/api/health?format=csv" class="btn primary">Eksportér CSV</a>
+      </div>
+    </section>
+
+    <section id="healthKpis" class="kpi-strip"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>TRMNL OG detaljer</h2>
+        <span id="healthStatusChip" class="status-chip ok">—</span>
+      </div>
+      <div id="deviceDetails" class="kv-table"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head timeline-feed-head">
+        <div>
+          <h2>Søgbar synk- &amp; renderlog</h2>
+          <div id="logCountLbl" class="mono muted-sm"></div>
+        </div>
+        <div class="feed-filters">
+          <input type="search" id="inpLogSearch" class="toolbar-search" placeholder="Søg plugin, action, fejl..." />
+          <select id="selLogType" class="toolbar-select" aria-label="Filtrér logtype">
+            <option value="">Alle typer</option>
+          </select>
+        </div>
+      </div>
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Tid</th>
+              <th>Type</th>
+              <th>Plugin</th>
+              <th>Action / Trigger</th>
+              <th>Detaljer</th>
+            </tr>
+          </thead>
+          <tbody id="logTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/health.js"></script>
+</body>
+</html>

@@ -6,15 +6,22 @@ import {
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,
   FIRMWARE_DIR,
-  FRAMES_DIR,
   HOST,
   PLUGINS_DIR,
   PORT,
   PUBLIC_DIR,
   ensureDirectories,
+  getActiveDataDir,
+  getActiveFramesDir,
+  getActiveGalleryDir,
+  getActivePluginsDir,
   getLanAddresses,
 } from './config.js';
+import { ProfileStore, AVATAR_CHOICES, COLOR_CHOICES } from './profileStore.js';
 import { StateStore } from './state.js';
+import { TimelineStore } from './timelineStore.js';
+import { InspirationStore } from './inspirationStore.js';
+import { SettingsStore } from './settingsStore.js';
 import { BrowserRenderer } from './renderer/browserRenderer.js';
 import { PluginManager } from './plugins/pluginManager.js';
 import { listSerialPorts, sendSerialCommand } from './device/usbManager.js';
@@ -51,7 +58,11 @@ import { computePowerReport } from './powerEstimator.js';
 
 ensureDirectories();
 
+const profiles = new ProfileStore();
 const store = new StateStore();
+const timeline = new TimelineStore();
+const inspiration = new InspirationStore();
+const settings = new SettingsStore();
 const renderer = new BrowserRenderer();
 const plugins = new PluginManager(store, (changedId) => {
   console.log(`[WATCH] Plugin "${changedId}" changed on disk -> scheduling fresh render`);
@@ -59,6 +70,31 @@ const plugins = new PluginManager(store, (changedId) => {
     console.error(`[WATCH] Render failed for "${changedId}":`, err.message);
   });
 });
+
+// Sync existing clean preview PNGs into data/gallery/<id>.png so gallery is populated immediately
+function syncGalleryFromExistingFrames() {
+  const galleryDir = getActiveGalleryDir();
+  const framesDir = getActiveFramesDir();
+  fs.mkdirSync(galleryDir, { recursive: true });
+  for (const p of plugins.list()) {
+    const src = path.join(framesDir, p.id, 'preview.png');
+    const dst = path.join(galleryDir, `${p.id}.png`);
+    if (!fs.existsSync(src)) continue;
+    try {
+      const needCopy = !fs.existsSync(dst) || fs.statSync(src).mtimeMs > fs.statSync(dst).mtimeMs;
+      if (needCopy) {
+        fs.copyFileSync(src, dst);
+      }
+    } catch (err) {
+      console.error(`[GALLERY] Backfill failed for "${p.id}":`, err.message);
+    }
+  }
+}
+syncGalleryFromExistingFrames();
+const seededCount = timeline.seedFromHistory(store.state.history, (id) => plugins.get(id));
+if (seededCount > 0) {
+  console.log(`[TIMELINE] Seeded ${seededCount} real display event(s) from existing history`);
+}
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
@@ -76,10 +112,24 @@ function checkAuth(req, res, next) {
 // Silence favicon 404 console errors during headless rendering and Studio visits
 app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
-// Serve plugin static assets locally so Headless Chrome loads HTML/CSS/JS/SVG/fonts natively
-app.use('/plugin-assets', express.static(PLUGINS_DIR, { etag: false, maxAge: 0 }));
+// Serve plugin static assets strictly from the ACTIVE profile's plugin storage directory
+app.use('/plugin-assets', (req, res, next) => {
+  express.static(getActivePluginsDir(), { etag: false, maxAge: 0 })(req, res, next);
+});
 
-// Serve Web Studio frontend & mobile QR pages (Done-Log + Daily Counters + Acrylic Weather Cards)
+// Serve Web Studio frontend, Gallery, Year Timeline, Inspiration & utility pages
+app.get('/profiles', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'profiles.html')));
+app.get('/gallery', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'gallery.html')));
+app.get('/timeline', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'timeline.html')));
+app.get('/inspiration', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'inspiration.html')));
+app.get('/saved', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'saved.html')));
+app.get('/sketch', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sketch.html')));
+app.get('/calendar', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'calendar.html')));
+app.get('/recharge', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'recharge.html')));
+app.get('/health', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'health.html')));
+app.get('/backup', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'backup.html')));
+app.get('/themes', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'themes.html')));
+app.get('/settings', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'settings.html')));
 app.get('/done', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'done.html')));
 app.get('/intake', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'intake.html')));
 app.get('/cards', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'cards.html')));
@@ -485,7 +535,7 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
     const isLegacy100 = telemetry.firmware === '1.0.0';
 
     // ========================================================================
-    // QUICK PEEK MODE ("Show for one minute" — updates every 20s with counter!)
+    // QUICK PEEK MODE ("Vis nu i 1 minut" — updates every 20s with counter!)
     // ========================================================================
     const peek = store.state.activePeek;
     if (peek && plugins.get(peek.pluginId)) {
@@ -531,6 +581,18 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
           nextFullRefreshDueAt: null,
         });
         store.addEvent('peek_tick', { pluginId: peekPlugin.id, elapsed: 0, total: durationSec, step: 1 });
+        timeline.recordDisplayEvent({
+          deviceId,
+          pluginId: peekPlugin.id,
+          pluginName: peekPlugin.manifest.name,
+          playlistId: null,
+          playlistName: 'Hurtig visning',
+          bpp: rendered.bpp,
+          action: 'peek',
+          frameHash: rendered.hash,
+          unchanged: false,
+          source: 'device',
+        });
 
         return res.json({
           ok: true,
@@ -553,7 +615,7 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
       } else {
         const elapsedRaw = Math.max(0, Math.round((nowMs - Number(peek.startedOnDeviceAt)) / 1000));
         if (elapsedRaw < durationSec - 5) {
-          // If this peeked plugin is button-paged (e.g. Acrylic Weather Cards), short press FLIPS page inside peek!
+          // If this peeked plugin is button-paged (e.g. Acrylic Vejrkort), short press FLIPS page inside peek!
           if (action === 'next' && peek.pluginId === 'acrylic-weather-cards') {
             advanceGalleryPage(1);
           }
@@ -774,6 +836,19 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
       rssi: telemetry.rssi,
     });
 
+    timeline.recordDisplayEvent({
+      deviceId,
+      pluginId: plugin.id,
+      pluginName: plugin.manifest.name,
+      playlistId: activePl?.id || null,
+      playlistName: activePl?.name || null,
+      bpp: cache.bpp,
+      action: store.state.activePeek && store.state.activePeek.pluginId === plugin.id ? 'peek' : action,
+      frameHash: cache.hash,
+      unchanged,
+      source: 'device',
+    });
+
     // Smart version-gated OTA: only send otaUrl if device firmware differs from firmware/ota-version.txt
     const otaBinPath = path.join(FIRMWARE_DIR, 'ota-release.bin');
     const otaVerPath = path.join(FIRMWARE_DIR, 'ota-version.txt');
@@ -809,7 +884,7 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
 
 app.get('/api/device/frame/:pluginId/:hash.inkd', checkAuth, (req, res) => {
   const { pluginId } = req.params;
-  const framePath = path.join(FRAMES_DIR, pluginId, 'latest.inkd');
+  const framePath = path.join(getActiveFramesDir(), pluginId, 'latest.inkd');
   if (!fs.existsSync(framePath)) {
     return res.status(404).json({ ok: false, error: 'frame_not_found' });
   }
@@ -1055,7 +1130,7 @@ app.post('/api/plugins/:id/activate', checkAuth, async (req, res) => {
 app.post('/api/plugins/:id/peek', checkAuth, async (req, res) => {
   try {
     const plugin = plugins.get(req.params.id);
-    if (!plugin) return res.status(404).json({ ok: false, error: 'Plugin not found' });
+    if (!plugin) return res.status(404).json({ ok: false, error: 'Plugin ikke fundet' });
 
     const durationSeconds = Math.max(20, Math.min(300, Math.floor(Number(req.body?.durationSeconds || 60))));
     const stepSeconds = Math.max(15, Math.min(60, Math.floor(Number(req.body?.stepSeconds || 20))));
@@ -1135,14 +1210,678 @@ app.delete('/api/peek', checkAuth, async (_req, res) => {
 app.delete('/api/plugins/:id', checkAuth, (req, res) => {
   try {
     plugins.deletePlugin(req.params.id);
+    const gPath = path.join(getActiveGalleryDir(), `${path.basename(req.params.id)}.png`);
+    if (fs.existsSync(gPath)) {
+      try { fs.unlinkSync(gPath); } catch {}
+    }
     res.json({ ok: true, deleted: req.params.id });
   } catch (err) {
     res.status(404).json({ ok: false, error: err.message });
   }
 });
 
+// ============================================================================
+// Persistent Plugin PNG Gallery (data/gallery/<pluginId>.png)
+// Always atomically replaces existing PNG whenever a plugin is re-rendered.
+// ============================================================================
+
+function safePluginSlug(raw) {
+  const base = path.basename(String(raw || ''));
+  return /^[a-zA-Z0-9._-]+$/.test(base) ? base : '';
+}
+
+function getGalleryUrlFor(pluginId) {
+  const slug = safePluginSlug(pluginId);
+  if (!slug) return null;
+  const gPath = path.join(getActiveGalleryDir(), `${slug}.png`);
+  if (!fs.existsSync(gPath)) return null;
+  const stat = fs.statSync(gPath);
+  return `/api/gallery/${encodeURIComponent(slug)}.png?v=${Math.floor(stat.mtimeMs)}`;
+}
+
+app.get('/api/gallery', checkAuth, (_req, res) => {
+  const galleryDir = getActiveGalleryDir();
+  const framesDir = getActiveFramesDir();
+  const playlists = store.listPlaylists();
+  const latestDev = store.getLatestDevice();
+  const items = plugins.list()
+    .map((p) => {
+      const gPath = path.join(galleryDir, `${p.id}.png`);
+      const exists = fs.existsSync(gPath);
+      const stat = exists ? fs.statSync(gPath) : null;
+      const playlistMemberships = playlists
+        .filter((pl) => (pl.items || []).includes(p.id))
+        .map((pl) => ({ id: pl.id, name: pl.name }));
+      return {
+        id: p.id,
+        name: p.manifest.name,
+        description: p.manifest.description || '',
+        hasPng: exists,
+        galleryUrl: exists ? `/api/gallery/${encodeURIComponent(p.id)}.png?v=${Math.floor(stat.mtimeMs)}` : null,
+        rawUrl: fs.existsSync(path.join(framesDir, p.id, 'raw.png'))
+          ? `/api/plugins/${encodeURIComponent(p.id)}/raw.png?v=${Math.floor(stat ? stat.mtimeMs : Date.now())}`
+          : null,
+        byteSize: stat ? stat.size : 0,
+        updatedAt: stat ? stat.mtime.toISOString() : (p.lastRender?.renderedAt || null),
+        bpp: p.lastRender?.bpp || (p.effective?.mode === '2bit' ? 2 : 1),
+        stats: p.lastRender?.stats || null,
+        playlists: playlistMemberships,
+        isActive: p.id === store.state.activePluginId,
+        isOnScreen: Boolean(latestDev && latestDev.displayedPluginId === p.id),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'da'));
+
+  const totalBytes = items.reduce((sum, i) => sum + (i.byteSize || 0), 0);
+  const savedCount = items.filter((i) => i.hasPng).length;
+  res.json({
+    ok: true,
+    galleryDir,
+    totalPlugins: items.length,
+    savedCount,
+    totalBytes,
+    playlists: playlists.map((pl) => ({ id: pl.id, name: pl.name })),
+    items,
+  });
+});
+
+app.get('/api/gallery/:id.png', (req, res) => {
+  const slug = safePluginSlug(req.params.id);
+  if (!slug) return res.status(400).json({ ok: false, error: 'invalid_plugin_id' });
+  const gPath = path.join(getActiveGalleryDir(), `${slug}.png`);
+  if (!fs.existsSync(gPath)) {
+    return res.status(404).json({ ok: false, error: 'gallery_png_not_found' });
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  return res.sendFile(gPath);
+});
+
+app.post('/api/gallery/sync', checkAuth, async (req, res) => {
+  try {
+    const galleryDir = getActiveGalleryDir();
+    const forceAll = Boolean(req.body?.all || req.query?.all === '1');
+    const updated = [];
+    const errors = [];
+    for (const p of plugins.list()) {
+      const gPath = path.join(galleryDir, `${p.id}.png`);
+      if (!forceAll && fs.existsSync(gPath)) continue;
+      try {
+        await renderPluginById(p.id, 'gallery-sync');
+        updated.push(p.id);
+      } catch (err) {
+        errors.push({ id: p.id, error: err.message });
+      }
+    }
+    res.json({ ok: true, updated, errors, totalUpdated: updated.length });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// Year Display Timeline API ("Hvad blev vist i år")
+// ============================================================================
+
+app.get('/api/timeline', checkAuth, (req, res) => {
+  const report = timeline.getTimelineReport({
+    year: req.query.year ? Number(req.query.year) : null,
+    month: req.query.month ? Number(req.query.month) : null,
+    date: req.query.date ? String(req.query.date) : null,
+    pluginId: req.query.pluginId ? String(req.query.pluginId) : null,
+    limit: req.query.limit ? Number(req.query.limit) : 120,
+    offset: req.query.offset ? Number(req.query.offset) : 0,
+    pluginsLookup: (id) => plugins.get(id),
+    galleryUrlFor: (id) => getGalleryUrlFor(id),
+  });
+  res.json({
+    ok: true,
+    ...report,
+    allPlugins: plugins.list()
+      .map((p) => ({ id: p.id, name: p.manifest.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'da')),
+  });
+});
+
+// ============================================================================
+// Inspiration Board (Pinterest-style feed from TRMNL Recipes & Integrations)
+// Accessible by both the user and any connected AI agent!
+// ============================================================================
+
+app.get('/api/inspiration', checkAuth, async (req, res) => {
+  try {
+    if (!inspiration.isCacheFresh() && req.query.noFetch !== '1') {
+      await inspiration.refresh({ recipePages: 3, pluginPages: 3, appendMore: false });
+    }
+    const type = String(req.query.type || 'all').toLowerCase();
+    const q = String(req.query.q || '');
+    const onlyScreen = req.query.onlyScreen === '1';
+    res.json(inspiration.query({ type, q, onlyScreen }));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/inspiration/refresh', checkAuth, async (req, res) => {
+  try {
+    const appendMore = Boolean(req.body?.more || req.query.more === '1');
+    const recipePages = Math.max(1, Math.min(6, Number(req.body?.recipePages || (appendMore ? 2 : 3))));
+    const pluginPages = Math.max(1, Math.min(6, Number(req.body?.pluginPages || (appendMore ? 2 : 3))));
+    const result = await inspiration.refresh({ recipePages, pluginPages, appendMore });
+    res.json({ ...result, ...inspiration.query({ type: String(req.body?.type || 'all') }) });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/inspiration/pinned', checkAuth, (_req, res) => {
+  const items = inspiration.getPinned();
+  res.json({ ok: true, count: items.length, items });
+});
+
+app.post('/api/inspiration/pin', checkAuth, (req, res) => {
+  try {
+    const out = inspiration.togglePin(req.body?.item || req.body?.id);
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/inspiration/pin', checkAuth, (req, res) => {
+  try {
+    const updated = inspiration.updatePinNote(req.body?.id, req.body?.note);
+    res.json({ ok: true, item: updated });
+  } catch (err) {
+    res.status(404).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// #10 Settings (Theme, Language, Default Peek, Display Calibration)
+// ============================================================================
+
+app.get('/api/settings', checkAuth, (_req, res) => {
+  res.json({ ok: true, settings: settings.get() });
+});
+
+app.put('/api/settings', checkAuth, (req, res) => {
+  try {
+    const updated = settings.update(req.body || {});
+    res.json({ ok: true, settings: updated });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// Netflix-Style Multi-Profile System (Per-User Isolated Workspaces)
+// ============================================================================
+
+async function reloadAllStoresForActiveProfile() {
+  lastAppliedBookingId = null;
+  store.load();
+  timeline.load();
+  inspiration.load();
+  settings.load();
+  plugins.reloadAll();
+  await plugins.restartWatcher();
+  syncGalleryFromExistingFrames();
+}
+
+app.get('/api/profiles', checkAuth, (_req, res) => {
+  res.json({
+    ok: true,
+    activeProfileId: profiles.data.activeProfileId,
+    activeProfile: profiles.sanitize(profiles.getActive()),
+    activePluginsDir: getActivePluginsDir(),
+    profiles: profiles.list(),
+    avatars: AVATAR_CHOICES,
+    colors: COLOR_CHOICES,
+  });
+});
+
+app.post('/api/profiles', checkAuth, (req, res) => {
+  try {
+    const created = profiles.create(req.body || {});
+    res.status(201).json({
+      ok: true,
+      profile: created,
+      profiles: profiles.list(),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.put('/api/profiles/:id', checkAuth, (req, res) => {
+  try {
+    const updated = profiles.update(req.params.id, req.body || {});
+    res.json({
+      ok: true,
+      profile: updated,
+      activeProfile: profiles.sanitize(profiles.getActive()),
+      profiles: profiles.list(),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/profiles/:id', checkAuth, async (req, res) => {
+  try {
+    const wasActive = profiles.data.activeProfileId === req.params.id;
+    const result = profiles.delete(req.params.id);
+    if (wasActive) {
+      await reloadAllStoresForActiveProfile();
+      store.state.pendingActivation = true;
+      store.state.pendingRefreshMode = 'full';
+      store.save();
+    }
+    res.json({
+      ok: true,
+      ...result,
+      activeProfile: profiles.sanitize(profiles.getActive()),
+      activeSettings: settings.get(),
+      profiles: profiles.list(),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/profiles/switch', checkAuth, async (req, res) => {
+  try {
+    const { id, pin = '' } = req.body || {};
+    if (!id) return res.status(400).json({ ok: false, error: 'Profile id is required' });
+
+    const alreadyActive = profiles.data.activeProfileId === id;
+    if (!alreadyActive) {
+      // Flush current profile safely before switching active workspace dir
+      try { store.save(); } catch {}
+      try { timeline.save(); } catch {}
+      try { settings.save(); } catch {}
+    }
+
+    const activeProfile = profiles.switchTo(id, pin);
+
+    if (!alreadyActive) {
+      await reloadAllStoresForActiveProfile();
+      const activePlugin = getActivePlugin();
+      store.state.pendingActivation = Boolean(activePlugin);
+      store.state.pendingRefreshMode = activePlugin ? 'full' : 'auto';
+      for (const dev of Object.values(store.state.devices || {})) {
+        dev.nextFullRefreshDueAt = null;
+      }
+      store.save();
+      if (activePlugin) {
+        renderPluginById(activePlugin.id, 'profile-switch').catch(() => {});
+      }
+    }
+
+    res.json({
+      ok: true,
+      switched: !alreadyActive,
+      activeProfileId: activeProfile.id,
+      activeProfile,
+      settings: settings.get(),
+      profiles: profiles.list(),
+    });
+  } catch (err) {
+    const status = err.code === 'INVALID_PIN' ? 403 : 400;
+    res.status(status).json({ ok: false, error: err.message, code: err.code || 'PROFILE_SWITCH_ERROR' });
+  }
+});
+
+// ============================================================================
+// #4 Full-Year Calendar & Playlist Planner
+// ============================================================================
+
+function buildDayBlocks(schedules, fallbackId, playlistsMap, year, month, day) {
+  const blocks = [];
+  let curPlId = null;
+  let curBookingId = null;
+  let curStart = 0;
+
+  // Sample in 15-minute steps (96 slots/day) for fast, crisp schedule blocks
+  for (let m = 0; m < 1440; m += 15) {
+    const dt = new Date(year, month - 1, day, Math.floor(m / 60), m % 60, 0);
+    const matched = store.state.scheduleEnabled ? resolveActiveSchedule(schedules, dt) : null;
+    const plId = matched && playlistsMap[matched.playlistId] ? matched.playlistId : fallbackId;
+    const bId = matched ? matched.id : null;
+    if (plId !== curPlId || bId !== curBookingId) {
+      if (curPlId !== null) {
+        blocks.push({
+          playlistId: curPlId,
+          playlistName: playlistsMap[curPlId]?.name || curPlId,
+          bookingId: curBookingId,
+          startMin: curStart,
+          endMin: m,
+        });
+      }
+      curPlId = plId;
+      curBookingId = bId;
+      curStart = m;
+    }
+  }
+  if (curPlId !== null) {
+    blocks.push({
+      playlistId: curPlId,
+      playlistName: playlistsMap[curPlId]?.name || curPlId,
+      bookingId: curBookingId,
+      startMin: curStart,
+      endMin: 1440,
+    });
+  }
+  return blocks;
+}
+
+app.get('/api/calendar', checkAuth, (req, res) => {
+  const now = new Date();
+  const year = Math.max(2024, Math.min(2035, Number(req.query.year || now.getFullYear())));
+  const schedules = store.state.schedules || [];
+  const playlistsMap = store.state.playlists || {};
+  const fallbackId = store.state.fallbackPlaylistId || store.state.activePlaylistId || 'standard';
+  const playlists = store.listPlaylists().map((p) => ({
+    id: p.id,
+    name: p.name,
+    itemsCount: (p.items || []).length,
+    isFallback: p.id === fallbackId,
+  }));
+
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const totalDays = isLeap ? 366 : 365;
+  const days = [];
+  let cursor = new Date(year, 0, 1);
+
+  for (let i = 0; i < totalDays; i++) {
+    const y = cursor.getFullYear();
+    const mo = cursor.getMonth() + 1;
+    const d = cursor.getDate();
+    const dateKey = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const blocks = buildDayBlocks(schedules, fallbackId, playlistsMap, y, mo, d);
+
+    // Dominant playlist by total booked minutes
+    const minsByPl = new Map();
+    for (const b of blocks) {
+      minsByPl.set(b.playlistId, (minsByPl.get(b.playlistId) || 0) + (b.endMin - b.startMin));
+    }
+    const bookedOnly = [...minsByPl.entries()].filter(([id]) => id !== fallbackId);
+    const dominant = (bookedOnly.length ? bookedOnly : [...minsByPl.entries()])
+      .sort((a, b) => b[1] - a[1])[0]?.[0] || fallbackId;
+
+    days.push({
+      date: dateKey,
+      month: mo,
+      day: d,
+      weekday: cursor.getDay(),
+      dominantPlaylistId: dominant,
+      dominantPlaylistName: playlistsMap[dominant]?.name || dominant,
+      hasBooking: blocks.some((b) => Boolean(b.bookingId)),
+      blocks,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  res.json({
+    ok: true,
+    year,
+    scheduleEnabled: Boolean(store.state.scheduleEnabled),
+    fallbackPlaylistId: fallbackId,
+    playlists,
+    days,
+  });
+});
+
+// ============================================================================
+// Simple Recharge Planner (reuses existing computePowerReport)
+// ============================================================================
+
+function computeSimpleRecharge() {
+  const latestDev = store.getLatestDevice();
+  const s = settings.get();
+  const power = computePowerReport({
+    playlists: store.listPlaylists(),
+    activePlaylistId: store.state.activePlaylistId,
+    fallbackPlaylistId: store.state.fallbackPlaylistId,
+    scheduleEnabled: store.state.scheduleEnabled,
+    schedules: store.state.schedules,
+    globalPowerProfile: store.state.powerProfile,
+    currentBattPct: latestDev?.batteryPct ?? null,
+    now: new Date(),
+  });
+
+  const curPct = latestDev?.batteryPct ?? null;
+  const pctPerDay = Number(power.total?.pctPerDay || 0);
+  const threshold = Number(s.chargeThresholdPct || 20);
+  const remindBefore = Number(s.remindDaysBefore || 3);
+
+  let daysUntilThreshold = null;
+  let chargeDate = null;
+  let status = 'unknown';
+
+  if (curPct != null && pctPerDay > 0) {
+    if (curPct <= threshold) {
+      daysUntilThreshold = 0;
+      chargeDate = new Date();
+      status = 'charge_now';
+    } else {
+      daysUntilThreshold = Number(((curPct - threshold) / pctPerDay).toFixed(1));
+      chargeDate = new Date(Date.now() + daysUntilThreshold * 86400 * 1000);
+      status = daysUntilThreshold <= remindBefore ? 'charge_soon' : 'ok';
+    }
+  }
+
+  return {
+    ok: true,
+    status,
+    currentBattPct: curPct,
+    batteryMv: latestDev?.batteryMv ?? null,
+    lastSeenAt: latestDev?.lastSeenAt ?? null,
+    chargeThresholdPct: threshold,
+    remindDaysBefore: remindBefore,
+    pctPerDay,
+    mahPerDay: power.total?.mahPerDay ?? null,
+    wakesPerDay: power.total?.wakesPerDay ?? null,
+    fullDays: power.total?.fullDays ?? null,
+    remainingDays: power.total?.remainingDays ?? null,
+    estimatedEmptyAt: power.total?.estimatedEmptyAt ?? null,
+    daysUntilThreshold,
+    recommendedChargeAt: chargeDate ? chargeDate.toISOString() : null,
+    mode: power.mode,
+  };
+}
+
+app.get('/api/recharge', checkAuth, (_req, res) => {
+  res.json(computeSimpleRecharge());
+});
+
+app.get('/api/recharge/reminder.ics', (_req, res) => {
+  const r = computeSimpleRecharge();
+  const target = r.recommendedChargeAt ? new Date(r.recommendedChargeAt) : new Date(Date.now() + 7 * 86400 * 1000);
+  const ymd = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  const nextDay = new Date(target.getTime() + 86400 * 1000);
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//InkDeck//Recharge Planner//EN',
+    'BEGIN:VEVENT',
+    `UID:inkdeck-recharge-${ymd(target)}@local`,
+    `DTSTAMP:${ymd(new Date())}T090000Z`,
+    `DTSTART;VALUE=DATE:${ymd(target)}`,
+    `DTEND;VALUE=DATE:${ymd(nextDay)}`,
+    'SUMMARY:Oplad TRMNL OG (InkDeck)',
+    `DESCRIPTION:Anbefalet opladning ved ca. ${r.chargeThresholdPct}% (nu: ${r.currentBattPct ?? '?'}%, forbrug ca. ${r.pctPerDay}%/dag).`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="inkdeck-recharge-reminder.ics"');
+  res.send(ics);
+});
+
+// ============================================================================
+// #6 Device Health & Sync Log
+// ============================================================================
+
+app.get('/api/health', checkAuth, (req, res) => {
+  const devices = Object.values(store.state.devices || {});
+  const primary = store.getLatestDevice();
+  const history = Array.isArray(store.state.history) ? store.state.history : [];
+  const typeFilter = String(req.query.type || '').trim();
+  const q = String(req.query.q || '').trim().toLowerCase();
+
+  let logs = history.slice();
+  if (typeFilter) logs = logs.filter((ev) => ev.type === typeFilter);
+  if (q) logs = logs.filter((ev) => JSON.stringify(ev).toLowerCase().includes(q));
+
+  if (req.query.format === 'csv') {
+    const header = 'timestamp,type,pluginId,deviceId,action,unchanged,refreshMode,sleepSeconds,batteryPct,rssi,durationMs';
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = logs.map((e) => [
+      e.ts, e.type, e.pluginId, e.deviceId, e.action, e.unchanged,
+      e.refreshMode, e.sleepSeconds, e.batteryPct, e.rssi, e.durationMs,
+    ].map(esc).join(','));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="inkdeck-sync-log.csv"');
+    return res.send([header, ...rows].join('\n'));
+  }
+
+  return res.json({
+    ok: true,
+    serverUptimeSeconds: Math.floor(process.uptime()),
+    primaryDevice: primary,
+    devices,
+    unchangedChecks: timeline.data?.unchangedChecks || 0,
+    timelineTotal: timeline.data?.entries?.length || 0,
+    logTypes: [...new Set(history.map((e) => e.type).filter(Boolean))].sort(),
+    logs,
+  });
+});
+
+// ============================================================================
+// #9 Backup & Restore (Pure JSON bundle + automatic safety snapshot)
+// ============================================================================
+
+const BACKUP_FILES = [
+  { key: 'state.json', label: 'Playlister, bookinger, strømprofiler & config' },
+  { key: 'settings.json', label: 'Tema, sprog & visningsindstillinger' },
+  { key: 'year-timeline.json', label: 'Årstidslinje (permanent visningslog)' },
+  { key: 'inspiration-pins.json', label: 'Gemte inspiration-pins & noter' },
+  { key: 'done-log.json', label: 'Opgaver nået-log (/done)' },
+  { key: 'intake-log.json', label: 'Dagsrytme-tællere (/intake)' },
+  { key: 'weather-cards.json', label: 'Acrylic Vejrkort-samling (/cards)' },
+  { key: 'fox-manga-state.json', label: 'Fox Manga kampagne-tilstand' },
+  { key: 'family-polaroid-state.json', label: 'Familie Polaroid rotation' },
+  { key: 'morning-phrases-state.json', label: 'Good Morning 3000 state' },
+  { key: 'telemetry-history.json', label: 'Telemetri-historik' },
+];
+
+app.get('/api/backup/manifest', checkAuth, (_req, res) => {
+  const dataDir = getActiveDataDir();
+  const files = BACKUP_FILES.map((f) => {
+    const full = path.join(dataDir, f.key);
+    const exists = fs.existsSync(full);
+    const stat = exists ? fs.statSync(full) : null;
+    return {
+      key: f.key,
+      label: f.label,
+      exists,
+      byteSize: stat ? stat.size : 0,
+      updatedAt: stat ? stat.mtime.toISOString() : null,
+    };
+  });
+  const backupDir = path.join(dataDir, 'backups');
+  const snapshots = fs.existsSync(backupDir)
+    ? fs.readdirSync(backupDir).filter((n) => n.endsWith('.json')).sort().reverse().slice(0, 10)
+    : [];
+  res.json({ ok: true, files, snapshots });
+});
+
+app.get('/api/backup/export', checkAuth, (req, res) => {
+  const dataDir = getActiveDataDir();
+  const wantedParam = String(req.query.files || '').trim();
+  const allowedKeys = new Set(BACKUP_FILES.map((f) => f.key));
+  const wanted = wantedParam
+    ? wantedParam.split(',').map((s) => s.trim()).filter((k) => allowedKeys.has(k))
+    : [...allowedKeys];
+
+  const payloadFiles = {};
+  for (const key of wanted) {
+    const full = path.join(dataDir, key);
+    if (!fs.existsSync(full)) continue;
+    try {
+      payloadFiles[key] = JSON.parse(fs.readFileSync(full, 'utf8'));
+    } catch {
+      payloadFiles[key] = fs.readFileSync(full, 'utf8');
+    }
+  }
+
+  const bundle = {
+    format: 'inkdeck-backup-v1',
+    createdAt: new Date().toISOString(),
+    fileCount: Object.keys(payloadFiles).length,
+    files: payloadFiles,
+  };
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="inkdeck-backup-${stamp}.json"`);
+  res.send(JSON.stringify(bundle, null, 2));
+});
+
+app.post('/api/backup/import', checkAuth, (req, res) => {
+  try {
+    const bundle = req.body?.bundle || req.body;
+    if (!bundle || bundle.format !== 'inkdeck-backup-v1' || !bundle.files || typeof bundle.files !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Ugyldig InkDeck backup-fil (forventede inkdeck-backup-v1)' });
+    }
+    const allowedKeys = new Set(BACKUP_FILES.map((f) => f.key));
+    const selected = Array.isArray(req.body?.selected)
+      ? req.body.selected.filter((k) => allowedKeys.has(k) && k in bundle.files)
+      : Object.keys(bundle.files).filter((k) => allowedKeys.has(k));
+
+    if (!selected.length) {
+      return res.status(400).json({ ok: false, error: 'Ingen gyldige filer valgt til gendannelse' });
+    }
+
+    // Automatic safety snapshot before overwriting any file
+    const dataDir = getActiveDataDir();
+    const backupDir = path.join(dataDir, 'backups');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const prevSnapshot = { format: 'inkdeck-backup-v1', createdAt: new Date().toISOString(), files: {} };
+    for (const key of selected) {
+      const full = path.join(dataDir, key);
+      if (fs.existsSync(full)) {
+        try { prevSnapshot.files[key] = JSON.parse(fs.readFileSync(full, 'utf8')); } catch {}
+      }
+    }
+    const snapName = `pre-restore-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`;
+    fs.writeFileSync(path.join(backupDir, snapName), JSON.stringify(prevSnapshot, null, 2));
+
+    const restored = [];
+    for (const key of selected) {
+      const full = path.join(dataDir, key);
+      const val = bundle.files[key];
+      const text = typeof val === 'string' ? val : JSON.stringify(val, null, 2);
+      const tmp = `${full}.tmp`;
+      fs.writeFileSync(tmp, text);
+      fs.renameSync(tmp, full);
+      restored.push(key);
+    }
+
+    // Reload in-memory stores immediately
+    store.load();
+    timeline.load();
+    inspiration.load();
+    settings.load();
+
+    return res.json({ ok: true, restored, safetySnapshot: snapName });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/api/plugins/:id/preview.png', (req, res) => {
-  const previewPath = path.join(FRAMES_DIR, req.params.id, 'preview.png');
+  const previewPath = path.join(getActiveFramesDir(), req.params.id, 'preview.png');
   if (!fs.existsSync(previewPath)) {
     return res.status(404).json({ ok: false, error: 'preview_not_rendered_yet' });
   }
@@ -1151,7 +1890,7 @@ app.get('/api/plugins/:id/preview.png', (req, res) => {
 });
 
 app.get('/api/plugins/:id/raw.png', (req, res) => {
-  const rawPath = path.join(FRAMES_DIR, req.params.id, 'raw.png');
+  const rawPath = path.join(getActiveFramesDir(), req.params.id, 'raw.png');
   if (!fs.existsSync(rawPath)) {
     return res.status(404).json({ ok: false, error: 'raw_not_rendered_yet' });
   }
@@ -1162,7 +1901,7 @@ app.get('/api/plugins/:id/raw.png', (req, res) => {
 app.get('/api/preview/current.png', (req, res) => {
   const active = getActivePlugin();
   if (!active) return res.status(404).json({ ok: false, error: 'no_active_plugin' });
-  const previewPath = path.join(FRAMES_DIR, active.id, 'preview.png');
+  const previewPath = path.join(getActiveFramesDir(), active.id, 'preview.png');
   if (!fs.existsSync(previewPath)) {
     return res.status(404).json({ ok: false, error: 'preview_not_rendered_yet' });
   }
@@ -1216,7 +1955,7 @@ app.post('/api/power', checkAuth, (req, res) => {
 
   if (scope === 'playlist') {
     const pl = store.state.playlists[playlistId || store.state.activePlaylistId];
-    if (!pl) return res.status(404).json({ ok: false, error: 'Playlist not found' });
+    if (!pl) return res.status(404).json({ ok: false, error: 'Playlist ikke fundet' });
     if (!enabled) {
       pl.powerProfile = null;
     } else {
@@ -1370,7 +2109,7 @@ app.post('/api/playlist/step', checkAuth, async (req, res) => {
     const activePl = store.getActivePlaylist();
     const valid = (activePl.items || []).filter((id) => plugins.get(id));
     if (valid.length === 0) {
-      return res.status(400).json({ ok: false, error: `Playlist "${activePl.name}" is empty. Add a plugin first.` });
+      return res.status(400).json({ ok: false, error: `Playlisten "${activePl.name}" er tom — tilføj et plugin først.` });
     }
     const dir = Number(req.body?.direction || 1) < 0 ? -1 : 1;
     const nextPlugin = advancePlaylist(dir);
@@ -1421,9 +2160,9 @@ app.post('/api/plugins/reload', checkAuth, (req, res) => {
 
 app.get('/api/geocode', checkAuth, async (req, res) => {
   const q = String(req.query.q || '').trim();
-  if (!q) return res.status(400).json({ ok: false, error: 'Enter a city name' });
+  if (!q) return res.status(400).json({ ok: false, error: 'Skriv et bynavn' });
   try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`;
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=da&format=json`;
     const r = await fetch(url, { signal: AbortSignal.timeout(7000) });
     if (!r.ok) throw new Error(`Geocoding HTTP ${r.status}`);
     const data = await r.json();
@@ -1662,7 +2401,7 @@ app.post('/api/schedules/check', checkAuth, (req, res) => {
   try {
     const normalized = normalizeScheduleInput(booking);
     if (!store.state.playlists[normalized.playlistId]) {
-      return res.json({ ok: true, valid: false, error: 'Selected playlist does not exist', conflicts: [], reservedSlots });
+      return res.json({ ok: true, valid: false, error: 'Valgt playliste findes ikke', conflicts: [], reservedSlots });
     }
     const conflicts = findScheduleConflicts(normalized, store.state.schedules, store.state.playlists, ignoreId);
     return res.json({
@@ -1681,18 +2420,18 @@ app.put('/api/schedules/:id', checkAuth, async (req, res) => {
   try {
     const id = req.params.id;
     const idx = (store.state.schedules || []).findIndex((s) => s.id === id);
-    if (idx < 0) return res.status(404).json({ ok: false, error: 'Booking not found' });
+    if (idx < 0) return res.status(404).json({ ok: false, error: 'Booking ikke fundet' });
 
     const normalized = normalizeScheduleInput({ ...(req.body || {}), id });
     if (!store.state.playlists[normalized.playlistId]) {
-      return res.status(404).json({ ok: false, error: 'Playlist not found' });
+      return res.status(404).json({ ok: false, error: 'Playlist ikke fundet' });
     }
     const conflicts = findScheduleConflicts(normalized, store.state.schedules, store.state.playlists, id);
     if (conflicts.length > 0) {
       const c = conflicts[0];
       return res.status(409).json({
         ok: false,
-        error: `Time already reserved by "${c.playlistName}" (${c.summary} — overlaps on ${c.firstOverlapDate} at ${c.overlapWindow})`,
+        error: `Tidsrummet er allerede reserveret af "${c.playlistName}" (${c.summary} — overlapper bl.a. ${c.firstOverlapDate} kl. ${c.overlapWindow})`,
         conflicts,
       });
     }
@@ -1725,14 +2464,14 @@ app.post('/api/schedules', checkAuth, async (req, res) => {
   try {
     const normalized = normalizeScheduleInput(req.body);
     if (!store.state.playlists[normalized.playlistId]) {
-      return res.status(404).json({ ok: false, error: 'Playlist not found' });
+      return res.status(404).json({ ok: false, error: 'Playlist ikke fundet' });
     }
     const conflicts = findScheduleConflicts(normalized, store.state.schedules, store.state.playlists);
     if (conflicts.length > 0) {
       const c = conflicts[0];
       return res.status(409).json({
         ok: false,
-        error: `Time already reserved by "${c.playlistName}" (${c.summary} — overlaps on ${c.firstOverlapDate} at ${c.overlapWindow})`,
+        error: `Tidsrummet er allerede reserveret af "${c.playlistName}" (${c.summary} — overlapper bl.a. ${c.firstOverlapDate} kl. ${c.overlapWindow})`,
         conflicts,
       });
     }
@@ -1766,7 +2505,7 @@ app.delete('/api/schedules/:id', checkAuth, async (req, res) => {
   const before = (store.state.schedules || []).length;
   store.state.schedules = (store.state.schedules || []).filter((s) => s.id !== req.params.id);
   if (store.state.schedules.length === before) {
-    return res.status(404).json({ ok: false, error: 'Booking not found' });
+    return res.status(404).json({ ok: false, error: 'Booking ikke fundet' });
   }
   store.save();
   await applyScheduledPlaylistIfNeeded(true);
@@ -1889,7 +2628,8 @@ const server = app.listen(PORT, HOST, async () => {
   for (const l of lan) {
     console.log(`  LAN Device : ${l.url}  (${l.iface})`);
   }
-  console.log(`  Plugins    : ${PLUGINS_DIR} (${plugins.plugins.size} loaded)`);
+  console.log(`  Profile    : ${profiles.getActive().name} (${profiles.data.activeProfileId})`);
+  console.log(`  Plugins    : ${getActivePluginsDir()} (${plugins.plugins.size} loaded)`);
   console.log('============================================================\n');
 
   plugins.startWatcher();

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Theme Studio · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Theme Studio</span></h1>
+      <span class="badge">Live Customizer</span>
+    </div>
+    <div class="topbar-meta mono" id="themeMeta">Ready</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Theme Studio</h2>
+        <p class="hero-sub">
+          Pick a <strong>1-click preset</strong> or tweak every color, font, corner radius, shadow, and density with live preview and built-in readability checks.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <div class="mode-switch-group" role="group" aria-label="Theme base mode">
+          <button type="button" id="btnModeLight" class="pill-btn" data-base-mode="light">☀ Light Mode</button>
+          <button type="button" id="btnModeDark" class="pill-btn" data-base-mode="dark">☾ Dark Mode</button>
+        </div>
+        <button type="button" id="btnRandomSafe" class="btn">🎲 Procedural Roll</button>
+        <button type="button" id="btnFixContrast" class="btn">✨ Fix Contrast</button>
+        <button type="button" id="btnResetTheme" class="btn">Reset</button>
+        <button type="button" id="btnSaveTheme" class="btn primary">Save Theme</button>
+      </div>
+    </section>
+
+    <div id="procReadout" class="insp-notice mono" hidden></div>
+
+    <!-- Step 1: Idiot-proof 1-Click Presets -->
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Pick a ready-made theme</h2>
+        <span id="contrastBadge" class="status-chip ok">AAA ✓</span>
+      </div>
+      <div id="presetGrid" class="preset-grid"></div>
+    </section>
+
+    <section class="theme-layout">
+      <!-- Left: Controls -->
+      <div class="theme-controls-col">
+        <div class="card">
+          <h2>2. Colors</h2>
+          <div class="color-picker-grid" id="colorGrid"></div>
+        </div>
+
+        <div class="card">
+          <h2>3. Typography &amp; Feel</h2>
+          <div class="util-grid-2">
+            <div class="form-row">
+              <label for="selFont">Font style</label>
+              <select id="selFont">
+                <option value="sans">Clean Sans (Default)</option>
+                <option value="rounded">Friendly Rounded</option>
+                <option value="serif">Editorial Serif</option>
+                <option value="mono">Crisp Monospace</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="selDensity">Card spacing</label>
+              <select id="selDensity">
+                <option value="compact">Compact</option>
+                <option value="normal">Normal</option>
+                <option value="spacious">Spacious</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="selShadow">Card shadow</label>
+              <select id="selShadow">
+                <option value="none">Flat (no shadow)</option>
+                <option value="soft">Soft</option>
+                <option value="elevated">Elevated</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="selBaseMode">Base mode (for native inputs)</label>
+              <select id="selBaseMode">
+                <option value="light">Light base</option>
+                <option value="dark">Dark base</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="rngRadius">Corner roundness</label>
+              <span id="valRadius" class="mono slider-val">12 px</span>
+            </div>
+            <input id="rngRadius" type="range" min="0" max="22" step="1" value="12" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="rngBorder">Card border thickness</label>
+              <span id="valBorder" class="mono slider-val">1 px</span>
+            </div>
+            <input id="rngBorder" type="range" min="0" max="3" step="1" value="1" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <label for="rngScale">Text size scale</label>
+              <span id="valScale" class="mono slider-val">100%</span>
+            </div>
+            <input id="rngScale" type="range" min="90" max="115" step="1" value="100" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>4. Save, Share &amp; Manage Presets</h2>
+          <div class="two-col">
+            <input id="inpPresetName" type="text" placeholder="Name your theme (e.g. Cozy Night)" class="toolbar-search" />
+            <button type="button" id="btnSavePreset" class="btn primary">Save as preset</button>
+          </div>
+          <div id="savedThemesList" class="saved-themes-row"></div>
+          <div class="btn-group" style="margin-top:12px">
+            <button type="button" id="btnExportTheme" class="btn small">Export JSON</button>
+            <label class="btn small" style="cursor:pointer">
+              Import JSON
+              <input id="inpImportTheme" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Sticky Preview -->
+      <aside class="theme-preview-col">
+        <div class="card preview-sticky">
+          <div class="card-head">
+            <h2>Live Preview</h2>
+            <span id="previewRatio" class="mono muted-sm">Ratio: —</span>
+          </div>
+          <div id="miniPreview" class="mini-app-preview">
+            <div class="mp-topbar" id="mpTopbar">
+              <span class="mp-dot"></span>
+              <strong>InkDeck 2.0</strong>
+              <span class="mp-badge">Preview</span>
+            </div>
+            <div class="mp-body" id="mpBody">
+              <div class="mp-card" id="mpCard">
+                <div class="mp-card-head">
+                  <strong>Voxel Forest Weather</strong>
+                  <span class="mp-chip-ok" id="mpGreenChip">ON SCREEN</span>
+                </div>
+                <p id="mpMuted">Live Open-Meteo data rendered on 800&times;480 e-paper.</p>
+                <div class="mp-row">
+                  <span class="mp-chip-warn" id="mpAmberChip">QUEUED</span>
+                  <div class="mp-btns">
+                    <span class="mp-btn-sec" id="mpBtnSec">1 min</span>
+                    <span class="mp-btn-pri" id="mpBtnPri">Show now</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mp-card" id="mpCard2">
+                <strong style="font-size:12px">Readability Score</strong>
+                <div class="mp-score-line" id="mpScoreLine">Checking contrast...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/themes.js"></script>
+</body>
+</html>

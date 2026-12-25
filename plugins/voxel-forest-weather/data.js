@@ -1,43 +1,42 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { getActiveDataDir } from '../../server/src/config.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_FILE = path.resolve(__dirname, '..', '..', 'data', 'voxel-weather-cache.json');
+const getCacheFile = () => path.join(getActiveDataDir(), 'voxel-weather-cache.json');
 
 const WMO_INFO = {
-  0: { type: 'clear', label: 'Clear' },
-  1: { type: 'clear', label: 'Mostly clear' },
-  2: { type: 'partly-cloudy', label: 'Partly cloudy' },
-  3: { type: 'overcast', label: 'Overcast' },
-  45: { type: 'fog', label: 'Fog' },
-  48: { type: 'fog', label: 'Freezing fog' },
-  51: { type: 'drizzle', label: 'Light drizzle' },
-  53: { type: 'drizzle', label: 'Drizzle' },
-  55: { type: 'rain', label: 'Heavy drizzle' },
-  56: { type: 'drizzle', label: 'Ice' },
-  57: { type: 'rain', label: 'Severe ice' },
-  61: { type: 'rain', label: 'Light rain' },
-  63: { type: 'rain', label: 'Rain' },
-  65: { type: 'heavy-rain', label: 'Heavy rain' },
-  66: { type: 'rain', label: 'Freezing rain' },
-  67: { type: 'heavy-rain', label: 'Heavy freezing rain' },
-  71: { type: 'snow', label: 'Light snow' },
-  73: { type: 'snow', label: 'Snow' },
-  75: { type: 'blizzard', label: 'Heavy snow' },
-  77: { type: 'snow', label: 'Snow grains' },
-  80: { type: 'rain', label: 'Showers' },
-  81: { type: 'rain', label: 'Heavy showers' },
-  82: { type: 'heavy-rain', label: 'Downpour' },
-  85: { type: 'snow', label: 'Snow showers' },
-  86: { type: 'blizzard', label: 'Heavy snow showers' },
-  95: { type: 'thunderstorm', label: 'Thunderstorm' },
-  96: { type: 'thunderstorm', label: 'Storm with hail' },
-  99: { type: 'thunderstorm', label: 'Severe storm' },
+  0: { type: 'clear', label: 'Klart vejr' },
+  1: { type: 'clear', label: 'Mest klart' },
+  2: { type: 'partly-cloudy', label: 'Delvist skyet' },
+  3: { type: 'overcast', label: 'Overskyet' },
+  45: { type: 'fog', label: 'Tåge' },
+  48: { type: 'fog', label: 'Rimtåge' },
+  51: { type: 'drizzle', label: 'Let finregn' },
+  53: { type: 'drizzle', label: 'Finregn' },
+  55: { type: 'rain', label: 'Tæt finregn' },
+  56: { type: 'drizzle', label: 'Isslag' },
+  57: { type: 'rain', label: 'Kraftigt isslag' },
+  61: { type: 'rain', label: 'Let regn' },
+  63: { type: 'rain', label: 'Regnvejr' },
+  65: { type: 'heavy-rain', label: 'Kraftig regn' },
+  66: { type: 'rain', label: 'Isregn' },
+  67: { type: 'heavy-rain', label: 'Kraftig isregn' },
+  71: { type: 'snow', label: 'Let sne' },
+  73: { type: 'snow', label: 'Snevejr' },
+  75: { type: 'blizzard', label: 'Kraftig sne' },
+  77: { type: 'snow', label: 'Snekorn' },
+  80: { type: 'rain', label: 'Regnbyger' },
+  81: { type: 'rain', label: 'Kraftige byger' },
+  82: { type: 'heavy-rain', label: 'Skybrud' },
+  85: { type: 'snow', label: 'Snebyger' },
+  86: { type: 'blizzard', label: 'Kraftige snebyger' },
+  95: { type: 'thunderstorm', label: 'Tordenvejr' },
+  96: { type: 'thunderstorm', label: 'Torden med hagl' },
+  99: { type: 'thunderstorm', label: 'Kraftigt tordenvejr' },
 };
 
 function degToCompassDa(deg) {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirs = ['N', 'NØ', 'Ø', 'SØ', 'S', 'SV', 'V', 'NV'];
   const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
   return dirs[idx];
 }
@@ -55,25 +54,25 @@ function buildSceneParams(base, overrideStr = '') {
   if (ov) {
     s.isOverride = true;
     if (ov === 'clear' || ov === 'sunny') {
-      Object.assign(s, { weatherType: 'clear', label: 'Sunny', isDay: true, cloudCover: 5, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false, snowGround: false, windMs: 2.2 });
+      Object.assign(s, { weatherType: 'clear', label: 'Klart solskin', isDay: true, cloudCover: 5, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false, snowGround: false, windMs: 2.2 });
     } else if (ov === 'clear-night' || ov === 'night') {
-      Object.assign(s, { weatherType: 'clear', label: 'Clear night', isDay: false, cloudCover: 10, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false, snowGround: false, windMs: 1.8 });
+      Object.assign(s, { weatherType: 'clear', label: 'Stjerneklar nat', isDay: false, cloudCover: 10, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false, snowGround: false, windMs: 1.8 });
     } else if (ov === 'partly-cloudy') {
-      Object.assign(s, { weatherType: 'partly-cloudy', label: 'Partly cloudy', isDay: true, cloudCover: 48, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false });
+      Object.assign(s, { weatherType: 'partly-cloudy', label: 'Delvist skyet', isDay: true, cloudCover: 48, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0, hasLightning: false });
     } else if (ov === 'overcast') {
-      Object.assign(s, { weatherType: 'overcast', label: 'Overcast', isDay: true, cloudCover: 95, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0.15, hasLightning: false, windMs: 6.5 });
+      Object.assign(s, { weatherType: 'overcast', label: 'Overskyet', isDay: true, cloudCover: 95, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0.15, hasLightning: false, windMs: 6.5 });
     } else if (ov === 'fog') {
-      Object.assign(s, { weatherType: 'fog', label: 'Dense fog', isDay: true, cloudCover: 85, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0.9, hasLightning: false, windMs: 1.2 });
+      Object.assign(s, { weatherType: 'fog', label: 'Tæt skovtåge', isDay: true, cloudCover: 85, rainIntensity: 0, snowIntensity: 0, fogIntensity: 0.9, hasLightning: false, windMs: 1.2 });
     } else if (ov === 'rain') {
-      Object.assign(s, { weatherType: 'rain', label: 'Rain', isDay: true, cloudCover: 90, rainIntensity: 0.65, snowIntensity: 0, fogIntensity: 0.25, hasLightning: false, windMs: 7.5, snowGround: false });
+      Object.assign(s, { weatherType: 'rain', label: 'Regnvejr', isDay: true, cloudCover: 90, rainIntensity: 0.65, snowIntensity: 0, fogIntensity: 0.25, hasLightning: false, windMs: 7.5, snowGround: false });
     } else if (ov === 'heavy-rain') {
-      Object.assign(s, { weatherType: 'heavy-rain', label: 'Downpour', isDay: true, cloudCover: 100, rainIntensity: 1.0, snowIntensity: 0, fogIntensity: 0.35, hasLightning: false, windMs: 12.5, snowGround: false });
+      Object.assign(s, { weatherType: 'heavy-rain', label: 'Skybrud', isDay: true, cloudCover: 100, rainIntensity: 1.0, snowIntensity: 0, fogIntensity: 0.35, hasLightning: false, windMs: 12.5, snowGround: false });
     } else if (ov === 'snow') {
-      Object.assign(s, { weatherType: 'snow', label: 'Snow', isDay: true, temp: -2, feelsLike: -6, cloudCover: 85, rainIntensity: 0, snowIntensity: 0.7, fogIntensity: 0.25, hasLightning: false, snowGround: true, iceStream: true, windMs: 4.5 });
+      Object.assign(s, { weatherType: 'snow', label: 'Snevejr', isDay: true, temp: -2, feelsLike: -6, cloudCover: 85, rainIntensity: 0, snowIntensity: 0.7, fogIntensity: 0.25, hasLightning: false, snowGround: true, iceStream: true, windMs: 4.5 });
     } else if (ov === 'blizzard') {
-      Object.assign(s, { weatherType: 'blizzard', label: 'Blizzard', isDay: true, temp: -6, feelsLike: -14, cloudCover: 100, rainIntensity: 0, snowIntensity: 1.0, fogIntensity: 0.55, hasLightning: false, snowGround: true, iceStream: true, windMs: 15.0 });
+      Object.assign(s, { weatherType: 'blizzard', label: 'Snestorm', isDay: true, temp: -6, feelsLike: -14, cloudCover: 100, rainIntensity: 0, snowIntensity: 1.0, fogIntensity: 0.55, hasLightning: false, snowGround: true, iceStream: true, windMs: 15.0 });
     } else if (ov === 'thunderstorm' || ov === 'storm') {
-      Object.assign(s, { weatherType: 'thunderstorm', label: 'Thunderstorm', isDay: false, cloudCover: 100, rainIntensity: 0.9, snowIntensity: 0, fogIntensity: 0.25, hasLightning: true, snowGround: false, windMs: 14.0 });
+      Object.assign(s, { weatherType: 'thunderstorm', label: 'Tordenvejr', isDay: false, cloudCover: 100, rainIntensity: 0.9, snowIntensity: 0, fogIntensity: 0.25, hasLightning: true, snowGround: false, windMs: 14.0 });
     }
   }
   return s;
@@ -83,7 +82,7 @@ export default async function fetchData({ config }) {
   const lat = Number(config.latitude ?? 55.6761);
   const lon = Number(config.longitude ?? 12.5683);
   const tz = encodeURIComponent(config.timezone || 'Europe/Copenhagen');
-  const city = config.city || 'Copenhagen';
+  const city = config.city || 'København';
 
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=${tz}` +
@@ -96,17 +95,18 @@ export default async function fetchData({ config }) {
   let offline = false;
   let fetchError = '';
 
+  const cacheFile = getCacheFile();
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
     raw = await res.json();
-    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify({ savedAt: new Date().toISOString(), raw }), 'utf8');
+    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+    fs.writeFileSync(cacheFile, JSON.stringify({ savedAt: new Date().toISOString(), raw }), 'utf8');
   } catch (err) {
     offline = true;
     fetchError = err.message;
-    if (fs.existsSync(CACHE_FILE)) {
-      const cached = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+    if (fs.existsSync(cacheFile)) {
+      const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
       raw = cached.raw;
     }
   }
@@ -128,7 +128,7 @@ export default async function fetchData({ config }) {
     wind_gusts_10m: 28,
   };
 
-  const wmo = WMO_INFO[cur.weather_code] || { type: 'partly-cloudy', label: 'Variable' };
+  const wmo = WMO_INFO[cur.weather_code] || { type: 'partly-cloudy', label: 'Skiftende vejr' };
   const temp = Math.round(cur.temperature_2m);
   const feelsLike = Math.round(cur.apparent_temperature);
   const windMs = Number(((cur.wind_speed_10m || 0) / 3.6).toFixed(1));
@@ -194,8 +194,8 @@ export default async function fetchData({ config }) {
       offline,
       fetchError,
       fetchedAt: now.toISOString(),
-      localTime: now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
-      localDate: now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+      localTime: now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }),
+      localDate: now.toLocaleDateString('da-DK', { weekday: 'short', day: 'numeric', month: 'short' }),
       weatherCode: cur.weather_code,
       weatherType: wmo.type,
       label: wmo.label,

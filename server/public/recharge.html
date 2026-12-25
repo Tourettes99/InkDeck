@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Opladningsplan · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Opladning</span></h1>
+      <span class="badge">Simpel påmindelse</span>
+    </div>
+    <div class="topbar-meta mono" id="rechMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Opladningsplan</h2>
+        <p class="hero-sub">En enkel påmindelse om, hvornår din TRMNL OG bør oplades igen ud fra dine nuværende strømprofiler.</p>
+      </div>
+      <div class="hero-actions">
+        <a href="/api/recharge/reminder.ics" class="btn primary">Tilføj til kalender (.ics)</a>
+        <a href="/settings" class="btn">Juster grænse</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="recharge-hero">
+        <div>
+          <span id="rechStatusChip" class="status-chip ok">—</span>
+          <h3 id="rechHeadline" style="margin:10px 0 4px;font-size:24px">Beregner...</h3>
+          <div id="rechSub" class="muted-sm"></div>
+        </div>
+        <div style="text-align:right">
+          <div class="recharge-big mono" id="rechPct">—%</div>
+          <div class="muted-sm mono" id="rechMv"></div>
+        </div>
+      </div>
+      <div class="batt-meter">
+        <div id="battFill" class="batt-fill" style="width:0%"></div>
+        <div id="battThresh" class="batt-thresh-line" style="left:20%"></div>
+      </div>
+      <div class="kv-row" style="margin-top:6px;border:0;font-size:12px">
+        <span class="muted-sm">0%</span>
+        <span id="threshLabel" class="mono">Påmindelsesgrænse: 20%</span>
+        <span class="muted-sm">100%</span>
+      </div>
+    </section>
+
+    <section class="kpi-strip" id="rechKpis"></section>
+
+    <section class="card">
+      <h2>Hurtig justering af påmindelse</h2>
+      <div class="two-col">
+        <div class="form-row">
+          <label for="inpRechThresh">Mind mig om at oplade ved (%)</label>
+          <input id="inpRechThresh" type="number" min="5" max="50" value="20" />
+        </div>
+        <div class="form-row">
+          <label for="inpRechDays">Skift til "Lade snart" (dage før)</label>
+          <input id="inpRechDays" type="number" min="0" max="14" value="3" />
+        </div>
+      </div>
+      <button type="button" id="btnSaveRech" class="btn primary">Gem &amp; genberegn</button>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/recharge.js"></script>
+</body>
+</html>

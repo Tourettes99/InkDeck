@@ -4,7 +4,8 @@ import { chromium } from 'playwright-core';
 import {
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,
-  FRAMES_DIR,
+  getActiveFramesDir,
+  getActiveGalleryDir,
   findBrowserExecutable,
 } from '../config.js';
 import { encodeScreenshotToEpaper } from './epaperEncoder.js';
@@ -219,7 +220,7 @@ export class BrowserRenderer {
         );
       }
 
-      // Inject optional temporary "Hurtig visning" count-up pill (never modifies plugin files!)
+      // Inject optional temporary "Quick preview" count-up pill (never modifies plugin files!)
       if (renderOptions && renderOptions.peekOverlay) {
         await page.evaluate((ov) => {
           const fmt = (sec) => {
@@ -258,7 +259,7 @@ export class BrowserRenderer {
 
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;';
-          row.innerHTML = `<span>HURTIG VISNING</span><span>${fmt(elapsed)} / ${fmt(total)}</span>`;
+          row.innerHTML = `<span>QUICK PREVIEW</span><span>${fmt(elapsed)} / ${fmt(total)}</span>`;
 
           const barBg = document.createElement('div');
           barBg.style.cssText = 'margin-top:4px;height:4px;width:100%;background:rgba(255,255,255,0.28);border-radius:99px;overflow:hidden;';
@@ -290,7 +291,7 @@ export class BrowserRenderer {
         flags: plugin.effective.darkGrayLut ? 2 : 0,
       });
 
-      const outDir = path.join(FRAMES_DIR, plugin.id);
+      const outDir = path.join(getActiveFramesDir(), plugin.id);
       fs.mkdirSync(outDir, { recursive: true });
       const framePath = path.join(outDir, 'latest.inkd');
       const previewPath = path.join(outDir, 'preview.png');
@@ -299,6 +300,20 @@ export class BrowserRenderer {
       fs.writeFileSync(framePath, encoded.inkdBuffer);
       fs.writeFileSync(previewPath, encoded.previewPng);
       fs.writeFileSync(rawPath, pngBuffer);
+
+      // Update persistent plugin PNG gallery atomically (skip temporary Quick Preview overlays)
+      if (!(renderOptions && renderOptions.peekOverlay)) {
+        try {
+          const gDir = getActiveGalleryDir();
+          fs.mkdirSync(gDir, { recursive: true });
+          const gTmp = path.join(gDir, `${plugin.id}.png.tmp`);
+          const gFinal = path.join(gDir, `${plugin.id}.png`);
+          fs.writeFileSync(gTmp, encoded.previewPng);
+          fs.renameSync(gTmp, gFinal);
+        } catch (gErr) {
+          console.error(`[GALLERY] Failed updating gallery PNG for "${plugin.id}":`, gErr.message);
+        }
+      }
 
       return {
         ok: true,

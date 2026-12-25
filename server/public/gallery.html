@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plugin-galleri · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Galleri</span></h1>
+      <span class="badge">Auto-opdaterede PNG'er</span>
+    </div>
+    <div class="topbar-meta mono" id="galleryMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Plugin-galleri</h2>
+        <p class="hero-sub">
+          Hvert plugins nyeste render gemmes automatisk som PNG i <code class="mono">data/gallery/</code> og
+          erstatter altid det gamle billede ved re-render.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="btnSyncAll" class="btn primary">Opdatér alle PNG'er</button>
+        <a href="/timeline" class="btn">Se årstidslinje &rarr;</a>
+      </div>
+    </section>
+
+    <section class="gallery-toolbar card">
+      <input type="search" id="inpSearch" class="toolbar-search" placeholder="Søg plugin..." />
+      <div class="filter-pills" id="modePills">
+        <button type="button" class="pill-btn active" data-mode="all">Alle</button>
+        <button type="button" class="pill-btn" data-mode="2">2-bit (4-gray)</button>
+        <button type="button" class="pill-btn" data-mode="1">1-bit (S/H)</button>
+      </div>
+      <select id="selPlaylistFilter" class="toolbar-select" aria-label="Filtrér efter playliste">
+        <option value="">Alle playlister</option>
+      </select>
+    </section>
+
+    <section id="galleryStatsBar" class="kpi-strip"></section>
+
+    <section id="galleryGrid" class="gallery-grid">
+      <div class="empty-box">Indlæser plugin-galleri...</div>
+    </section>
+  </main>
+
+  <!-- Full-resolution 1:1 Lightbox -->
+  <div id="lightbox" class="modal-backdrop" hidden>
+    <div class="lightbox-card" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+      <div class="lb-head">
+        <div>
+          <strong id="lbTitle"></strong>
+          <div id="lbMeta" class="mono lb-meta"></div>
+        </div>
+        <div class="lb-head-actions">
+          <label class="toggle lb-toggle">
+            <input type="checkbox" id="lbRawToggle" />
+            <span>Rå browser</span>
+          </label>
+          <a id="lbDownload" class="btn small" download>Download PNG</a>
+          <button type="button" id="lbClose" class="btn small">&times; Luk</button>
+        </div>
+      </div>
+      <div class="lb-stage">
+        <button type="button" id="lbPrev" class="lb-nav" aria-label="Forrige">&larr;</button>
+        <img id="lbImg" alt="Plugin PNG preview" width="800" height="480" />
+        <button type="button" id="lbNext" class="lb-nav" aria-label="Næste">&rarr;</button>
+      </div>
+      <div class="lb-foot">
+        <span id="lbDesc"></span>
+        <div class="btn-group">
+          <button type="button" id="lbRerender" class="btn small">Re-render &amp; erstat PNG</button>
+          <button type="button" id="lbPeek" class="btn small">1 min visning</button>
+          <button type="button" id="lbActivate" class="btn small primary">Vis på TRMNL nu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/gallery.js"></script>
+</body>
+</html>

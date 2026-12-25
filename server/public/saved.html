@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gemte Pins &amp; Sammenlign · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Åbn menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Gemte Pins</span></h1>
+      <span class="badge">AI-workflow</span>
+    </div>
+    <div class="topbar-meta mono" id="savedMeta">Indlæser...</div>
+  </header>
+
+  <main class="subpage-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Gemte pins fra Inspiration</h2>
+        <p class="hero-sub">
+          Hurtig, kompakt liste med udvidelige linjer, egne noter og side-om-side sammenligning —
+          så både du og din AI-agent (<code class="mono">GET /api/inspiration/pinned</code>) lynhurtigt kan vælge næste plugin.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="btnCopySelectedPrompt" class="btn primary" disabled>Kopiér samlet AI-prompt (0)</button>
+        <a href="/inspiration" class="btn">Gå til Inspiration</a>
+      </div>
+    </section>
+
+    <section class="gallery-toolbar card">
+      <input type="search" id="inpSavedSearch" class="toolbar-search" placeholder="Søg titel, beskrivelse eller note..." />
+      <div class="filter-pills" id="savedTypePills">
+        <button type="button" class="pill-btn active" data-type="all">Alle</button>
+        <button type="button" class="pill-btn" data-type="recipe">Recipes</button>
+        <button type="button" class="pill-btn" data-type="plugin">Plugins</button>
+      </div>
+      <button type="button" id="btnToggleCompare" class="btn small" disabled>Sammenlign valgte (0)</button>
+    </section>
+
+    <section id="compareCard" class="card" hidden>
+      <div class="card-head">
+        <h2>Side-om-side sammenligning</h2>
+        <button type="button" id="btnCloseCompare" class="btn small">Luk</button>
+      </div>
+      <div id="compareGrid" class="compare-grid"></div>
+    </section>
+
+    <section id="savedList" class="saved-list">
+      <div class="empty-box">Indlæser dine gemte pins...</div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/nav.js"></script>
+  <script src="/saved.js"></script>
+</body>
+</html>

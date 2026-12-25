@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plugin Sketchpad · InkDeck 2.0</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" id="btnMenuToggle" class="hamburger-btn" aria-label="Open menu" aria-expanded="false" aria-controls="inkNavDrawer">
+        <span></span><span></span><span></span>
+      </button>
+      <span class="dot"></span>
+      <h1>InkDeck <span>Sketchpad</span></h1>
+      <span class="badge">800&times;480 AI Board</span>
+    </div>
+    <div class="topbar-meta mono" id="sketchMeta">800&times;480 · Ready</div>
+  </header>
+
+  <main class="subpage-wrap sketch-wrap">
+    <section class="page-hero">
+      <div>
+        <h2>Plugin Sketchpad &amp; AI Prompt Builder</h2>
+        <p class="hero-sub">Sketch your dream plugin directly at true 800&times;480 TRMNL OG e-paper resolution, copy the image, and pair it with a ready-made InkDeck prompt for your AI agent.</p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="btnCopyImage" class="btn primary">Copy Image</button>
+        <button type="button" id="btnDownloadPng" class="btn">Download PNG</button>
+        <button type="button" id="btnCopyPrompt" class="btn">Copy AI Prompt</button>
+      </div>
+    </section>
+
+    <div class="sketch-layout">
+      <!-- Left: Drawing Board -->
+      <section class="card sketch-board-card">
+        <!-- Tool Row -->
+        <div class="sketch-toolbar" role="toolbar" aria-label="Drawing tools">
+          <div class="sketch-tool-group" id="toolGroup">
+            <button type="button" class="sketch-tool active" data-tool="pen" title="Freehand Pen (P)">&#9998; Pen</button>
+            <button type="button" class="sketch-tool" data-tool="rect" title="Rectangle / Card (R)">&#9633; Box</button>
+            <button type="button" class="sketch-tool" data-tool="circle" title="Circle / Ellipse (C)">&#9711; Circle</button>
+            <button type="button" class="sketch-tool" data-tool="line" title="Line (L)">&#9585; Line</button>
+            <button type="button" class="sketch-tool" data-tool="arrow" title="Arrow for AI notes (A)">&#10142; Arrow</button>
+            <button type="button" class="sketch-tool" data-tool="text" title="Place Text (T)">T Text</button>
+            <button type="button" class="sketch-tool" data-tool="qr" title="Drop QR placeholder block">&#9635; QR</button>
+            <button type="button" class="sketch-tool" data-tool="chart" title="Drop Chart wireframe block">&#9641; Chart</button>
+            <button type="button" class="sketch-tool" data-tool="eraser" title="Eraser (E)">&#9003; Erase</button>
+          </div>
+
+          <div class="sketch-tool-group right">
+            <button type="button" id="btnUndo" class="btn small" title="Undo (Ctrl+Z)" disabled>Undo</button>
+            <button type="button" id="btnRedo" class="btn small" title="Redo (Ctrl+Y)" disabled>Redo</button>
+            <button type="button" id="btnClearCanvas" class="btn small danger">Clear</button>
+          </div>
+        </div>
+
+        <!-- Ink Palette, Brush Size, Fill & Guides -->
+        <div class="sketch-subbar">
+          <div class="sketch-colors" id="colorGroup" aria-label="Ink colors">
+            <button type="button" class="ink-swatch active" data-color="#000000" style="background:#000000" title="E-Paper Black (#000000)"></button>
+            <button type="button" class="ink-swatch" data-color="#555555" style="background:#555555" title="E-Paper Dark Gray (#555555)"></button>
+            <button type="button" class="ink-swatch" data-color="#aaaaaa" style="background:#aaaaaa" title="E-Paper Light Gray (#aaaaaa)"></button>
+            <button type="button" class="ink-swatch" data-color="#ffffff" style="background:#ffffff" title="E-Paper White (#ffffff)"></button>
+            <span class="swatch-sep" aria-hidden="true"></span>
+            <button type="button" class="ink-swatch note-swatch" data-color="#dc2626" style="background:#dc2626" title="Red AI Annotation (note only, not rendered on e-paper)"></button>
+            <button type="button" class="ink-swatch note-swatch" data-color="#2563eb" style="background:#2563eb" title="Blue AI Annotation (note only, not rendered on e-paper)"></button>
+          </div>
+
+          <label class="sketch-inline-ctrl">
+            <span>Size</span>
+            <input type="range" id="rngSize" min="1" max="24" value="4" />
+            <code id="lblSize" class="mono">4px</code>
+          </label>
+
+          <label class="sketch-inline-ctrl">
+            <span>Text</span>
+            <select id="selFontSize">
+              <option value="18">18px</option>
+              <option value="24" selected>24px</option>
+              <option value="34">34px</option>
+              <option value="48">48px</option>
+              <option value="64">64px</option>
+            </select>
+          </label>
+
+          <label class="sketch-inline-ctrl">
+            <input type="checkbox" id="chkFill" />
+            <span>Fill shapes</span>
+          </label>
+
+          <label class="sketch-inline-ctrl">
+            <span>Guide</span>
+            <select id="selGuide">
+              <option value="none">None</option>
+              <option value="thirds" selected>Thirds &amp; Halves</option>
+              <option value="grid20">Grid 20px</option>
+              <option value="grid40">Grid 40px</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 800x480 E-Paper Bezel Frame -->
+        <div class="sketch-bezel">
+          <div class="sketch-canvas-wrap" id="canvasWrap">
+            <canvas id="sketchCanvas" width="800" height="480"></canvas>
+            <canvas id="guideCanvas" width="800" height="480" aria-hidden="true"></canvas>
+            <canvas id="overlayCanvas" width="800" height="480" aria-hidden="true"></canvas>
+          </div>
+          <div class="sketch-bezel-foot mono">
+            <span id="cursorCoord">x: 0, y: 0</span>
+            <span>TRMNL OG · 800&times;480 · Red/Blue = AI notes only</span>
+          </div>
+        </div>
+
+        <!-- Starter Wireframes -->
+        <div class="sketch-templates">
+          <span class="sketch-tpl-label">Starter layouts:</span>
+          <button type="button" class="pill-btn" data-tpl="blank">Blank</button>
+          <button type="button" class="pill-btn" data-tpl="split">Split 2-Panel</button>
+          <button type="button" class="pill-btn" data-tpl="cards3">3 Columns</button>
+          <button type="button" class="pill-btn" data-tpl="hero">Hero + Footer</button>
+          <button type="button" class="pill-btn" data-tpl="qr">QR Action</button>
+          <button type="button" class="pill-btn" data-tpl="art">Art Frame</button>
+        </div>
+      </section>
+
+      <!-- Right: Native AI Prompt Builder -->
+      <aside class="card sketch-prompt-card">
+        <div class="sketch-prompt-head">
+          <h2>AI Prompt Builder</h2>
+          <span class="mini-tag">Auto-updated</span>
+        </div>
+
+        <div class="form-row">
+          <label for="inpDreamName">Plugin Name</label>
+          <input type="text" id="inpDreamName" placeholder="e.g. Morning Focus Board" />
+        </div>
+
+        <div class="sketch-form-2">
+          <div class="form-row">
+            <label for="selDreamPlaylist">Target Playlist</label>
+            <select id="selDreamPlaylist">
+              <option value="standard">Standard</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="selDreamMode">Render Style</label>
+            <select id="selDreamMode">
+              <option value="adaptive">Auto Adaptive</option>
+              <option value="1bit">Crisp 1-bit Text / QR</option>
+              <option value="2bit">Rich 2-bit 4-Gray Art</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="selDreamRefresh">Refresh Cadence</label>
+          <select id="selDreamRefresh">
+            <option value="300">Every 5 minutes</option>
+            <option value="900">Every 15 minutes</option>
+            <option value="3600" selected>Every hour</option>
+            <option value="86400">Once a day</option>
+            <option value="event">On QR scan / button press</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Quick Feature Chips</label>
+          <div class="sketch-chips" id="featureChips">
+            <button type="button" class="pill-btn" data-feat="Live Open-Meteo weather data">Weather</button>
+            <button type="button" class="pill-btn" data-feat="Mobile QR code page to submit/edit data">QR Input</button>
+            <button type="button" class="pill-btn" data-feat="Per-profile local JSON persistence using getActiveDataDir()">Profile Storage</button>
+            <button type="button" class="pill-btn" data-feat="Live external RSS/HTTP data fetch in data.js with caching">Web Fetch</button>
+            <button type="button" class="pill-btn" data-feat="Procedural Canvas / GLSL / C++17 generative visuals">Generative Art</button>
+            <button type="button" class="pill-btn" data-feat="Button press paging across pages">Button Paging</button>
+            <button type="button" class="pill-btn" data-feat="Daily automatic reset at midnight local time">Daily Reset</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="txtExtraNotes">Your Custom Instructions (add anything!)</label>
+          <textarea id="txtExtraNotes" rows="4" placeholder="Describe behavior, colors/contrast, layout details, APIs, edge cases, or what the red/blue arrows mean..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <label for="txtGeneratedPrompt">Generated Native InkDeck Prompt</label>
+          <textarea id="txtGeneratedPrompt" class="mono sketch-prompt-out" rows="12" readonly></textarea>
+        </div>
+
+        <div class="sketch-prompt-actions">
+          <button type="button" id="btnCopyPromptBottom" class="btn primary">Copy AI Prompt</button>
+          <button type="button" id="btnCopyImageBottom" class="btn">Copy Image</button>
+        </div>
+        <p class="hint">Tip: Click <strong>Copy Image</strong>, paste it (<code>Ctrl+V</code>) into your AI chat, then click <strong>Copy AI Prompt</strong> and paste it right below the image.</p>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/nav.js"></script>
+  <script src="/sketch.js"></script>
+</body>
+</html>

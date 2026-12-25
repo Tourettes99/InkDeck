@@ -10,9 +10,41 @@ export const ROOT_DIR = path.resolve(__dirname, '..', '..');
 export const SERVER_DIR = path.resolve(__dirname, '..');
 export const PLUGINS_DIR = path.join(ROOT_DIR, 'plugins');
 export const DATA_DIR = process.env.INKDECK_DATA_DIR || path.join(ROOT_DIR, 'data');
+export const PROFILES_DIR = path.join(DATA_DIR, 'profiles');
 export const FRAMES_DIR = path.join(DATA_DIR, 'frames');
+export const GALLERY_DIR = path.join(DATA_DIR, 'gallery');
 export const FIRMWARE_DIR = path.join(ROOT_DIR, 'firmware');
 export const PUBLIC_DIR = path.join(SERVER_DIR, 'public');
+
+// Per-profile active workspace directory (primary "default" profile uses DATA_DIR directly)
+let activeDataDir = DATA_DIR;
+export function isPrimaryProfileActive() {
+  return path.resolve(activeDataDir) === path.resolve(DATA_DIR);
+}
+export function getActiveDataDir() {
+  return activeDataDir;
+}
+export function getActiveFramesDir() {
+  return path.join(activeDataDir, 'frames');
+}
+export function getActiveGalleryDir() {
+  return path.join(activeDataDir, 'gallery');
+}
+export function getActivePluginsDir() {
+  return isPrimaryProfileActive() ? PLUGINS_DIR : path.join(activeDataDir, 'plugins');
+}
+export function getActivePluginStorageDir(pluginId) {
+  const safe = String(pluginId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  return path.join(activeDataDir, 'plugin-storage', safe || '_shared');
+}
+export function setActiveDataDir(dir) {
+  activeDataDir = dir || DATA_DIR;
+  fs.mkdirSync(activeDataDir, { recursive: true });
+  fs.mkdirSync(getActiveFramesDir(), { recursive: true });
+  fs.mkdirSync(getActiveGalleryDir(), { recursive: true });
+  fs.mkdirSync(getActivePluginsDir(), { recursive: true });
+  fs.mkdirSync(path.join(activeDataDir, 'plugin-storage'), { recursive: true });
+}
 
 export const DISPLAY_WIDTH = 800;
 export const DISPLAY_HEIGHT = 480;
@@ -22,7 +54,7 @@ export const HOST = process.env.INKDECK_HOST || '127.0.0.1';
 export const API_TOKEN = process.env.INKDECK_TOKEN || '';
 
 export function ensureDirectories() {
-  for (const dir of [PLUGINS_DIR, DATA_DIR, FRAMES_DIR]) {
+  for (const dir of [PLUGINS_DIR, DATA_DIR, PROFILES_DIR, FRAMES_DIR, GALLERY_DIR]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }

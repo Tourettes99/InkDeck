@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import chokidar from 'chokidar';
-import { PLUGINS_DIR } from '../config.js';
+import { getActiveDataDir, getActivePluginsDir, getActivePluginStorageDir, isPrimaryProfileActive } from '../config.js';
 
 // ============================================================================
 // InkDeck Plugin Manager: Discovery, Validation, Server-Side data.js, CRUD & Hot-Reload
@@ -77,23 +77,31 @@ export class PluginManager {
     this.onPluginChanged = onPluginChanged;
     this.plugins = new Map();
     this.watcher = null;
+    this.watchedDir = null;
     this.reloadAll();
   }
 
   reloadAll() {
     this.plugins.clear();
-    if (!fs.existsSync(PLUGINS_DIR)) {
-      fs.mkdirSync(PLUGINS_DIR, { recursive: true });
+    const activePluginsDir = getActivePluginsDir();
+    if (!fs.existsSync(activePluginsDir)) {
+      fs.mkdirSync(activePluginsDir, { recursive: true });
     }
-    const entries = fs.readdirSync(PLUGINS_DIR, { withFileTypes: true });
+    const entries = fs.readdirSync(activePluginsDir, { withFileTypes: true });
     for (const ent of entries) {
       if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
       this.loadSingle(ent.name);
     }
 
-    // Ensure all playlists only reference valid installed plugins
+    // Ensure all playlists only reference valid installed plugins in this profile's plugin storage
     const validIds = [...this.plugins.keys()];
-    if (validIds.length > 0) {
+    if (validIds.length === 0) {
+      this.store.state.activePluginId = '';
+      for (const pl of Object.values(this.store.state.playlists || {})) {
+        pl.items = [];
+      }
+      this.store.save();
+    } else {
       if (!this.plugins.has(this.store.state.activePluginId)) {
         this.store.state.activePluginId = validIds[0];
       }
@@ -112,7 +120,8 @@ export class PluginManager {
   }
 
   loadSingle(dirName) {
-    const dir = path.join(PLUGINS_DIR, dirName);
+    const activePluginsDir = getActivePluginsDir();
+    const dir = path.join(activePluginsDir, dirName);
     const manifestPath = path.join(dir, 'plugin.json');
     if (!fs.existsSync(manifestPath)) return null;
 
@@ -229,9 +238,12 @@ export class PluginManager {
     if (typeof fn !== 'function') return {};
 
     const config = this.getPluginConfig(plugin.id);
+    const dataDir = getActiveDataDir();
+    const storageDir = getActivePluginStorageDir(plugin.id);
+    fs.mkdirSync(storageDir, { recursive: true });
     const timeoutMs = Math.min(plugin.manifest.timeoutMs || 15000, 12000);
     return await Promise.race([
-      Promise.resolve(fn({ config, device: deviceTelemetry || {}, pluginId: plugin.id })),
+      Promise.resolve(fn({ config, device: deviceTelemetry || {}, pluginId: plugin.id, dataDir, storageDir })),
       new Promise((_, reject) =>
         setTimeout(() => reject(new Error(`data.js timed out after ${timeoutMs}ms`)), timeoutMs)
       ),
@@ -251,13 +263,14 @@ export class PluginManager {
       throw new Error('files object with at least index.html is required');
     }
 
+    const activePluginsDir = getActivePluginsDir();
     const fullManifest = validateManifest({ ...(manifest || {}), id: targetId }, targetId);
     const entry = fullManifest.entry || 'index.html';
-    if (!files[entry] && !fs.existsSync(path.join(PLUGINS_DIR, targetId, entry))) {
+    if (!files[entry] && !fs.existsSync(path.join(activePluginsDir, targetId, entry))) {
       throw new Error(`Bundle must include entry file "${entry}"`);
     }
 
-    const pluginDir = path.join(PLUGINS_DIR, targetId);
+    const pluginDir = path.join(activePluginsDir, targetId);
     fs.mkdirSync(pluginDir, { recursive: true });
 
     // Write manifest
@@ -292,7 +305,7 @@ export class PluginManager {
     if (!validatePluginId(id) || !this.plugins.has(id)) {
       throw new Error(`Plugin not found: ${id}`);
     }
-    const dir = path.join(PLUGINS_DIR, id);
+    const dir = path.join(getActivePluginsDir(), id);
     fs.rmSync(dir, { recursive: true, force: true });
     this.plugins.delete(id);
     for (const pl of Object.values(this.store.state.playlists || {})) {
@@ -308,12 +321,26 @@ export class PluginManager {
     this.store.save();
   }
 
+  async restartWatcher() {
+    const activePluginsDir = getActivePluginsDir();
+    if (this.watcher && this.watchedDir === activePluginsDir) return;
+    await this.stopWatcher();
+    this.startWatcher();
+  }
+
   startWatcher() {
-    if (this.watcher) return;
+    const activePluginsDir = getActivePluginsDir();
+    if (this.watcher && this.watchedDir === activePluginsDir) return;
+    if (this.watcher) {
+      this.watcher.close().catch(() => {});
+      this.watcher = null;
+    }
+    this.watchedDir = activePluginsDir;
+    fs.mkdirSync(activePluginsDir, { recursive: true });
     let debounceTimer = null;
     const changedPlugins = new Set();
 
-    this.watcher = chokidar.watch(PLUGINS_DIR, {
+    this.watcher = chokidar.watch(activePluginsDir, {
       ignoreInitial: true,
       depth: 4,
       ignored: /(?:^|[\\/])native[\\/].*\.(?:obj|exe|pdb|ilk|tmp)$/i,
@@ -325,7 +352,7 @@ export class PluginManager {
     });
 
     const handleFsEvent = (filePath) => {
-      const rel = path.relative(PLUGINS_DIR, filePath);
+      const rel = path.relative(activePluginsDir, filePath);
       const topDir = rel.split(path.sep)[0];
       if (!topDir || topDir.startsWith('.')) return;
       changedPlugins.add(topDir);
@@ -351,6 +378,7 @@ export class PluginManager {
     if (this.watcher) {
       await this.watcher.close();
       this.watcher = null;
+      this.watchedDir = null;
     }
   }
 }
