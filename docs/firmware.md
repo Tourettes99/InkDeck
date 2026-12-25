@@ -4,7 +4,7 @@
 
 **Target hardware is the TRMNL OG with ESP32-C3 and a 7.5-inch 800 × 480 display.** The included InkDeck **1.1.0** firmware drives the UC8179 in **2-bit mode with four physical shades**. It also accepts 1-bit frames. The server chooses a depth for each picture. A 1-bit text screen on this device is expected. Try Christmas Hearth for a typical 2-bit frame and inspect the actual depth in Studio.
 
-The PC server reports its own version, 1.0.0. Check the device's serial banner or firmware telemetry for the firmware version. This guide covers the supplied custom firmware. Uploading it replaces the currently installed firmware. Check the hardware first and keep a USB recovery path available.
+The PC server reports its own version, 2.0.0. Check the device's serial banner or firmware telemetry for the firmware version. This guide covers the supplied custom firmware. Uploading it replaces the currently installed firmware. Check the hardware first and keep a USB recovery path available.
 
 ## Hardware and build
 

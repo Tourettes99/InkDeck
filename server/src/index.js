@@ -46,7 +46,7 @@ import {
 import { computePowerReport } from './powerEstimator.js';
 
 // ============================================================================
-// InkDeck 1.0 - PC Sync Server, Headless Renderer, Plugin API & Web Studio
+// InkDeck 2.0 - PC Sync Server, Headless Renderer, Plugin API & Web Studio
 // ============================================================================
 
 ensureDirectories();
@@ -851,7 +851,7 @@ app.get('/api/status', checkAuth, (req, res) => {
   });
   res.json({
     ok: true,
-    version: '1.0.0',
+    version: '2.0.0',
     display: { width: DISPLAY_WIDTH, height: DISPLAY_HEIGHT },
     server: {
       port: PORT,
@@ -1883,7 +1883,7 @@ async function handleServerStartupRefresh() {
 const server = app.listen(PORT, HOST, async () => {
   const lan = getLanAddresses();
   console.log('\n============================================================');
-  console.log('  InkDeck 1.0 PC Sync Server & E-Paper Studio');
+  console.log('  InkDeck 2.0 PC Sync Server & E-Paper Studio');
   console.log('============================================================');
   console.log(`  Web Studio : http://localhost:${PORT}`);
   for (const l of lan) {

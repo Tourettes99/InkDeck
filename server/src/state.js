@@ -5,7 +5,7 @@ import { DATA_DIR } from './config.js';
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 
 const DEFAULT_STATE = {
-  version: '1.0.0',
+  version: '2.0.0',
   playbackMode: 'playlist', // 'single' | 'playlist'
   activePluginId: 'voxel-forest-weather',
   activePlaylistId: 'standard',

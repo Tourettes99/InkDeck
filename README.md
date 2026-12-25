@@ -54,7 +54,7 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
 
 ```mermaid
 flowchart LR
-    subgraph PC["Windows PC (InkDeck Server v1.0.0)"]
+    subgraph PC["Windows PC (InkDeck Server v2.0.0)"]
         P["Plugins (HTML/CSS/JS + data.js + C++17)"] --> C["Persistent Headless Chromium\n800 × 480 @ 1x"]
         C --> E["C++17 adaptive_epaper.exe\n(6 perceptual profiles)\n+ JS fallback"]
         E --> F[".inkd v1 Frame\nCRC32 + SHA-256"]
@@ -75,12 +75,15 @@ flowchart LR
 ```
 
 **Version numbers to keep straight:**
-- **PC Sync Server & Studio:** `1.0.0` (`server/package.json`)
+- **PC Sync Server & Studio:** `2.0.0` (`server/package.json`)
 - **TRMNL OG Firmware:** `1.1.0` (`firmware/platformio.ini`, `INKDECK_VERSION`)
 
 ---
 
 ## Core Features
+
+> **What's New in InkDeck 2.0 (Dashboard & Platform Roadmap):**
+> The dashboard & server milestone jumped from `1.0.0` to **`2.0.0`** to reflect major additions including the full hamburger navigation drawer, auto-updating **Plugin Gallery** (`/gallery`), permanent **Year Timeline** (`/timeline`), **Year Calendar** (`/calendar`), Pinterest-style **Inspiration Board** (`/inspiration`) & **Saved Pins** (`/saved`), **Recharge Planner** (`/recharge`), **Device Health & Log** (`/health`), **JSON Backup & Restore** (`/backup`), **Theme Studio** (`/themes` with strict Light/Dark procedural generator), **Settings** (`/settings` + full DA/EN i18n), **Netflix-style Multi-Profile System** (`/profiles` with PIN lock & isolated blank per-profile plugin storage), and the 800×480 **Plugin Sketchpad & AI Prompt Builder** (`/sketch`). *(Note: some of these 2.0 Studio pages are currently developed in the local workspace and are being staged into this English public mirror incrementally.)*
 
 ### InkDeck Studio (Web Control Panel)
 
@@ -482,7 +485,7 @@ InkDeck/
 ├── firmware/                  # ESP32-C3 PlatformIO firmware (v1.1.0)
 │   ├── include/               # Pinout, .inkd protocol, splash RLEs, config.local.example.h
 │   └── src/                   # main.cpp, display_engine.cpp, captive_portal.cpp, serial_config.cpp, storage.cpp
-├── server/                    # Node.js 24 PC Sync Server & Web Studio (v1.0.0)
+├── server/                    # Node.js 24 PC Sync Server & Web Studio (v2.0.0)
 │   ├── cli.js                 # Automation & AI agent CLI
 │   ├── native/                # adaptive_epaper.cpp + build.bat → adaptive_epaper.exe
 │   ├── public/                # Studio UI + mobile pages (done.html, intake.html, cards.html, cards-live.html)

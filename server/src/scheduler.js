@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 // ============================================================================
-// InkDeck 1.0 Playlist Booking & Schedule Conflict Engine
+// InkDeck 2.0 Playlist Booking & Schedule Conflict Engine
 // Supports: daily, weekly, monthly, yearly, and period (exact from -> to)
 // Enforces non-overlapping booking rules across all schedule types.
 // ============================================================================

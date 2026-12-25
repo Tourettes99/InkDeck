@@ -1,7 +1,7 @@
 {
   "name": "inkdeck-server",
-  "version": "1.0.0",
-  "description": "InkDeck 1.0 PC Sync Server, Pixel-Perfect E-Paper Renderer, Plugin Engine, and Web Studio for TRMNL OG",
+  "version": "2.0.0",
+  "description": "InkDeck 2.0 PC Sync Server, Pixel-Perfect E-Paper Renderer, Plugin Engine, and Web Studio for TRMNL OG",
   "type": "module",
   "main": "src/index.js",
   "bin": {

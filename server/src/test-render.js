@@ -140,7 +140,7 @@ async function run() {
     assert.equal(next3.unchanged, false);
     console.log('[TEST OK] Verified anti-burn-in clean override');
 
-    console.log('\n=== ALL END-TO-END INKDECK 1.0 TESTS PASSED ===');
+    console.log('\n=== ALL END-TO-END INKDECK 2.0 TESTS PASSED ===');
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       const stopped = new Promise(resolve => child.once('exit', resolve));
