@@ -1,0 +1,91 @@
+{
+  "id": "sudoku-light-countdown",
+  "name": "Hard-Edge Light Sudoku",
+  "description": "Full-bleed Post-Painterly Abstraction angled-triangle canvas with a real 9x9 Sudoku grid that solves itself cell-by-cell until lights turn on (15:50, 17:20) and shut off (22:15). 100% local.",
+  "version": "1.0.0",
+  "author": "InkDeck 2.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "quantize",
+  "contrast": 1.08,
+  "gamma": 1,
+  "threshold": 148,
+  "sharpen": false,
+  "darkGrayLut": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 10000,
+  "refreshSeconds": 300,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "time1": {
+      "type": "text",
+      "label": "First Lights ON (HH:MM)",
+      "placeholder": "15:50",
+      "help": "First daily lighting milestone."
+    },
+    "time2": {
+      "type": "text",
+      "label": "Second Lights ON (HH:MM)",
+      "placeholder": "17:20",
+      "help": "Second daily lighting milestone."
+    },
+    "time3": {
+      "type": "text",
+      "label": "Final Lights OFF (HH:MM)",
+      "placeholder": "22:15",
+      "help": "Final daily shut-off milestone."
+    },
+    "timezone": {
+      "type": "text",
+      "label": "Timezone",
+      "placeholder": "Europe/Copenhagen",
+      "help": "IANA timezone used for light schedule calculations."
+    },
+    "style": {
+      "type": "select",
+      "label": "Hard-Edge Tonal Style",
+      "options": [
+        {
+          "value": "post-painterly",
+          "label": "Post-Painterly 4-Gray"
+        },
+        {
+          "value": "high-contrast",
+          "label": "Stark B&W Graphic"
+        },
+        {
+          "value": "minimal",
+          "label": "Gallery Light Planes"
+        }
+      ],
+      "help": "Controls the diagonal triangle contrast across the canvas."
+    },
+    "showNumbers": {
+      "type": "boolean",
+      "label": "Show Sudoku Digits",
+      "help": "Turn off for a pure abstract Post-Painterly triangle grid."
+    }
+  },
+  "defaultConfig": {
+    "time1": "15:50",
+    "time2": "17:20",
+    "time3": "22:15",
+    "timezone": "Europe/Copenhagen",
+    "style": "post-painterly",
+    "showNumbers": true
+  },
+  "tags": [
+    "2bit",
+    "art",
+    "sudoku",
+    "lights",
+    "countdown",
+    "hard-edge",
+    "post-painterly",
+    "local"
+  ]
+}

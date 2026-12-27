@@ -4,7 +4,7 @@
 
 Build any screen with HTML, CSS, JavaScript, SVG, Three.js, WebGL shaders, or native C++17 generators. Your PC renders each plugin in headless Chromium, automatically selects the optimal 1-bit or 2-bit perceptual e-paper pipeline in native C++17, packs a lossless CRC32-verified `.inkd` framebuffer, and serves it over Wi-Fi. The TRMNL OG wakes on schedule (or on button press), fetches only changed frames, streams pixels directly to the UC8179 display controller, shuts down the high-voltage charge pump, and returns to deep sleep.
 
-Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 15 bundled plugins on Windows **without flashing any hardware first**.
+Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 17 bundled plugins on Windows **without flashing any hardware first**.
 
 ![Voxel Forest Weather rendered as a four-tone e-paper woodland landscape](docs/voxel-forest-weather.png)
 
@@ -27,7 +27,7 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
   - [Native C++17 Content-Adaptive E-Paper Vision Engine](#native-c17-content-adaptive-e-paper-vision-engine)
   - [Custom TRMNL OG Firmware (v1.1.1)](#custom-trmnl-og-firmware-v111)
   - [Phone QR Companion Apps](#phone-qr-companion-apps)
-- [All 15 Bundled Plugins](#all-15-bundled-plugins)
+- [All 17 Bundled Plugins](#all-17-bundled-plugins)
 - [Quick Start (Windows)](#quick-start-windows)
   - [1. Install & Build Native Engines](#1-install--build-native-engines)
   - [2. Run Locally (Loopback)](#2-run-locally-loopback)
@@ -77,6 +77,16 @@ flowchart LR
 **Version numbers to keep straight:**
 - **PC Sync Server & Studio:** `2.0.0` (`server/package.json`)
 - **TRMNL OG Firmware:** `1.1.1` (`firmware/platformio.ini`, `INKDECK_VERSION`)
+
+---
+
+### Android Universal Wi-Fi Remote (`android-remote/`)
+
+Install [`releases/InkDeck-Remote-v2.0.0.apk`](releases/InkDeck-Remote-v2.0.0.apk) on any Android 8.0+ phone over USB or Wi-Fi to control your InkDeck server and TRMNL OG like a universal TV remote:
+
+- **Server-driven controllability (`GET /api/remote/manifest`)**: Fetches plugins, playlists, profiles, colored action keys (`Clean`, `Refresh`, `New Cycle`, `Sched ON/OFF`), dynamic extra server controls, and companion page links automatically every 8 seconds — new server features appear on the remote **without rebuilding the APK**.
+- **Ergonomic TV remote layout**: Live 800×480 e-paper mini screen, tactile circular D-Pad (`▲/▼` playlist, `◀/▶` plugin, `OK` 1-min peek), haptic feedback, profile/PIN switcher, numbered **Channels** tab, and an embedded **Server Hub** WebView for every InkDeck 2.0 page.
+- **Edit Server URL**: Tap the top-left server bezel inside the app to point to your PC's Wi-Fi IP (`http://<your-pc-ip>:8787`).
 
 ---
 
@@ -246,7 +256,7 @@ Open these mobile-friendly web pages directly on the same server (in LAN mode), 
 
 ---
 
-## All 15 Bundled Plugins
+## All 17 Bundled Plugins
 
 | Plugin ID | Name | Nominal Mode | Refresh | `data.js` | Native C++17 | Description |
 | --- | --- | :---: | :---: | :---: | :---: | :--- |
@@ -264,6 +274,8 @@ Open these mobile-friendly web pages directly on the same server (in LAN mode), 
 | `mondrian-year-left` | Mondrian Year — Days Left | 2-bit | 3600 s | Yes | — | Piet Mondrian De Stijl generative grid art fused with days-left countdown, 365-day matrix, quarter milestones & focus mantra (100% local). |
 | `morning-phrases` | Good Morning 3000 | 1-bit | 600 s | Yes | — | Plays through 3,000 English morning greetings (1 greeting/day) with a countdown until the next morning (Copenhagen time). |
 | `op-stripe-gallery` | Op-Stripe Vector Gallery | 2-bit | 3600 s | Yes | `stripe_gen.exe` | Five series of bold optical vector stripes with 12 randomized 2D SVG fill textures. |
+| `signal-compliment` | SIGNAL // NOISE — Daily Compliment | 1-bit | 3600 s | Yes | — | Daily black-and-white procedural line art (4 motifs) that resolves from noisy edges into a serene signal framing a daily EN/DA compliment. |
+| `sudoku-light-countdown` | Hard-Edge Light Sudoku | 2-bit | 300 s | Yes | — | Full-bleed Post-Painterly angled-triangle canvas with a valid 9×9 Sudoku solving cell-by-cell until daily light milestones (`15:50` / `17:20` / `22:15`). |
 | `voxel-forest-weather` | Voxel Forest Weather | 1-bit* | 300 s | Yes | — | Live Three.js 3D voxel woodland reacting to real-time Open-Meteo weather and day/night lighting. |
 
 *\*The native C++17 classifier dynamically upgrades `voxel-forest-weather`, `favrskov-news`, and other rich scenes to 2-bit when their rendered pixels contain gradients or continuous tones.*
@@ -491,7 +503,9 @@ InkDeck/
 │   ├── native/                # adaptive_epaper.cpp + build.bat → adaptive_epaper.exe
 │   ├── public/                # Studio UI + mobile pages (done.html, intake.html, cards.html, cards-live.html)
 │   └── src/                   # Express API, scheduler, powerEstimator, stores, pluginManager, renderer
-├── plugins/                   # 15 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
+├── plugins/                   # 17 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
+├── android-remote/            # Native Kotlin + Jetpack Compose Universal Wi-Fi TV Remote app
+├── releases/                  # Compiled installable Android APK (InkDeck-Remote-v2.0.0.apk)
 ├── scripts/                   # Start, build-native, flash, autostart, Three.js setup, city builder, compare-frames
 ├── docs/                      # Detailed guides (setup.md, engine.md, firmware.md) + reference screenshots
 ├── data/                      # Ignored local runtime state, frames, caches, photos, logs & card fields

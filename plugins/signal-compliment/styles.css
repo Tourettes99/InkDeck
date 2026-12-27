@@ -1,0 +1,24 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 800px;
+  height: 480px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: none;
+  text-rendering: geometricPrecision;
+}
+
+.root,
+#stage {
+  display: block;
+  width: 800px;
+  height: 480px;
+}

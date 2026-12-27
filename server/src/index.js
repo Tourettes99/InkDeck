@@ -975,6 +975,245 @@ app.get('/api/device/ota', checkAuth, (req, res) => {
 // MANAGEMENT & AI AGENT API (Web Studio, CLI, External AI Agents)
 // ============================================================================
 
+// ============================================================================
+// UNIVERSAL WI-FI REMOTE MANIFEST API (Server-Driven Android TV Remote)
+// Every new plugin, playlist, profile, action, or companion page added on
+// the server automatically appears in the Android APK over Wi-Fi!
+// ============================================================================
+
+app.get('/api/remote/manifest', checkAuth, (req, res) => {
+  const active = getActivePlugin();
+  const activePl = store.getActivePlaylist();
+  const activeCache = active ? store.state.renderCache[active.id] || null : null;
+  const latestDevice = store.getLatestDevice();
+  const now = new Date();
+  const activeBooking = store.state.scheduleEnabled ? resolveActiveSchedule(store.state.schedules, now) : null;
+  const globalRotMode = store.state.rotationMode || 'fair-deck';
+  const playlistsList = store.listPlaylists();
+
+  const validInActivePl = (activePl?.items || []).filter((id) => plugins.get(id));
+  const rotSummary = activePl ? getRotationSummary(activePl, validInActivePl, globalRotMode) : null;
+  const rotItemsById = new Map((rotSummary?.items || []).map((i) => [i.id, i]));
+
+  const remotePlugins = plugins.list().map((p, idx) => {
+    const ri = rotItemsById.get(p.id);
+    const hasPreview = Boolean(fs.existsSync(path.join(getActiveFramesDir(), p.id, 'preview.png')));
+    return {
+      channel: idx + 1,
+      id: p.id,
+      name: p.manifest.name,
+      description: p.manifest.description || '',
+      mode: p.effective?.mode || p.manifest.mode,
+      isActive: p.id === store.state.activePluginId,
+      isOnScreen: Boolean(latestDevice && latestDevice.displayedPluginId === p.id),
+      inActivePlaylist: validInActivePl.includes(p.id),
+      seenCount: ri ? ri.count : null,
+      isNextInDeck: Boolean(ri && ri.isNext),
+      hasPreview,
+      previewUrl: hasPreview ? `/api/plugins/${encodeURIComponent(p.id)}/preview.png?v=${encodeURIComponent(p.lastRender?.hash || '1')}` : null,
+    };
+  });
+
+  const remotePlaylists = playlistsList.map((pl) => {
+    const validItems = (pl.items || []).filter((id) => plugins.get(id));
+    const sum = getRotationSummary(store.state.playlists[pl.id] || pl, validItems, globalRotMode);
+    return {
+      id: pl.id,
+      name: pl.name,
+      count: validItems.length,
+      isActive: pl.id === store.state.activePlaylistId,
+      items: validItems,
+      cycle: sum.cycle,
+      seenCount: sum.seenCount,
+      fairnessPct: sum.fairnessPct,
+      nextUpId: sum.nextPluginId,
+    };
+  });
+
+  // Dynamic server-driven action keys (colored TV keys + extra remote buttons!)
+  const remoteActions = [
+    {
+      id: 'clean',
+      label: 'Clean',
+      subtitle: 'Anti-Burn-In Flush',
+      slot: 'red',
+      method: 'POST',
+      endpoint: '/api/device/clean',
+      body: {},
+    },
+    {
+      id: 're-render',
+      label: 'Refresh',
+      subtitle: 'Re-Render Active',
+      slot: 'green',
+      method: 'POST',
+      endpoint: active ? `/api/plugins/${encodeURIComponent(active.id)}/render` : '/api/plugins/reload',
+      body: {},
+      enabled: Boolean(active),
+    },
+    {
+      id: 'new-cycle',
+      label: 'New Cycle',
+      subtitle: 'Reset Fair Deck',
+      slot: 'yellow',
+      method: 'POST',
+      endpoint: '/api/rotation/reset',
+      body: { playlistId: activePl?.id || 'standard' },
+    },
+    {
+      id: 'toggle-schedule',
+      label: store.state.scheduleEnabled ? 'Sched ON' : 'Sched OFF',
+      subtitle: 'Toggle Bookings',
+      slot: 'blue',
+      method: 'POST',
+      endpoint: '/api/schedules/settings',
+      body: { scheduleEnabled: !store.state.scheduleEnabled },
+      active: Boolean(store.state.scheduleEnabled),
+    },
+    {
+      id: 'toggle-rotation-mode',
+      label: globalRotMode === 'fair-deck' ? 'Mode: Fair Deck' : 'Mode: Sequential',
+      subtitle: 'Switch rotation strategy',
+      slot: 'extra',
+      method: 'POST',
+      endpoint: '/api/rotation',
+      body: { scope: 'global', rotationMode: globalRotMode === 'fair-deck' ? 'round-robin' : 'fair-deck' },
+      active: globalRotMode === 'fair-deck',
+    },
+    {
+      id: 'toggle-autopace',
+      label: store.state.autoPaceInWindow ? 'Auto-Pace: ON' : 'Auto-Pace: OFF',
+      subtitle: 'Fit all plugins into booking window',
+      slot: 'extra',
+      method: 'POST',
+      endpoint: '/api/rotation',
+      body: { scope: 'global', autoPaceInWindow: !store.state.autoPaceInWindow },
+      active: Boolean(store.state.autoPaceInWindow),
+    },
+    {
+      id: 'sync-gallery',
+      label: 'Sync Gallery',
+      subtitle: 'Update missing gallery PNGs',
+      slot: 'extra',
+      method: 'POST',
+      endpoint: '/api/gallery/sync',
+      body: {},
+    },
+    {
+      id: 'reload-plugins',
+      label: 'Reload Plugins',
+      subtitle: 'Rescan active profile plugins/',
+      slot: 'extra',
+      method: 'POST',
+      endpoint: '/api/plugins/reload',
+      body: {},
+    },
+  ];
+
+  if (store.state.activePeek) {
+    remoteActions.unshift({
+      id: 'cancel-peek',
+      label: 'Cancel 1m Peek',
+      subtitle: 'Return to running playlist now',
+      slot: 'banner',
+      method: 'DELETE',
+      endpoint: '/api/peek',
+      body: null,
+      active: true,
+    });
+  }
+
+  // Dynamic companion web views opened directly inside the remote app
+  const quickLinks = [
+    { id: 'studio', title: 'Studio', path: '/', icon: '🎛️' },
+    { id: 'profiles', title: 'Profiles', path: '/profiles', icon: '👥' },
+    { id: 'sketch', title: 'Sketchpad', path: '/sketch', icon: '✏️' },
+    { id: 'gallery', title: 'Gallery', path: '/gallery', icon: '🖼️' },
+    { id: 'timeline', title: 'Timeline', path: '/timeline', icon: '📈' },
+    { id: 'calendar', title: 'Calendar', path: '/calendar', icon: '📅' },
+    { id: 'inspiration', title: 'Inspiration', path: '/inspiration', icon: '✨' },
+    { id: 'saved', title: 'Saved Pins', path: '/saved', icon: '⭐' },
+    { id: 'done', title: 'Tasks (QR)', path: '/done', icon: '✅' },
+    { id: 'intake', title: 'Counters (QR)', path: '/intake', icon: '🥤' },
+    { id: 'cards', title: 'Weather Cards', path: '/cards', icon: '🃏' },
+    { id: 'themes', title: 'Themes', path: '/themes', icon: '🎨' },
+    { id: 'recharge', title: 'Recharge', path: '/recharge', icon: '🔋' },
+    { id: 'health', title: 'Health Log', path: '/health', icon: '❤️' },
+    { id: 'settings', title: 'Settings', path: '/settings', icon: '⚙️' },
+  ];
+
+  const activeProf = profiles.sanitize(profiles.getActive());
+  res.json({
+    ok: true,
+    manifestVersion: 1,
+    server: {
+      name: 'InkDeck 2.0',
+      version: '2.0.0',
+      lanUrls: getLanAddresses(),
+      uptimeSeconds: Math.floor(process.uptime()),
+      serverTime: now.toISOString(),
+    },
+    activeProfile: activeProf,
+    profiles: profiles.list().map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      color: p.color,
+      hasPin: p.hasPin,
+      isActive: p.isActive,
+      pluginsCount: p.stats?.pluginsCount ?? 0,
+    })),
+    device: latestDevice
+      ? {
+          deviceId: latestDevice.deviceId,
+          deviceName: latestDevice.deviceName || 'InkDeck-OG',
+          firmware: latestDevice.firmware || '',
+          batteryPct: latestDevice.batteryPct ?? null,
+          batteryMv: latestDevice.batteryMv ?? null,
+          rssi: latestDevice.rssi ?? null,
+          displayedPluginId: latestDevice.displayedPluginId || null,
+          displayedPluginName: latestDevice.displayedPluginName || null,
+          sleepSeconds: latestDevice.sleepSeconds || null,
+          sleepingUntilWindow: Boolean(latestDevice.sleepingUntilWindow),
+          nextSyncAt: latestDevice.nextSyncAt || null,
+          lastSeenAt: latestDevice.lastSeenAt || null,
+        }
+      : null,
+    nowPlaying: {
+      pluginId: active?.id || null,
+      pluginName: active?.manifest?.name || 'No active plugin',
+      playlistId: activePl?.id || null,
+      playlistName: activePl?.name || 'Standard',
+      previewUrl: active && activeCache ? `/api/plugins/${encodeURIComponent(active.id)}/preview.png?v=${encodeURIComponent(activeCache.hash || '1')}` : null,
+      bpp: activeCache?.bpp || null,
+      blackPct: activeCache?.stats?.blackPct ?? null,
+      pendingActivation: Boolean(store.state.pendingActivation),
+      pendingClean: Boolean(store.state.pendingClean),
+      activePeek: store.state.activePeek || null,
+      activeBooking: activeBooking
+        ? {
+            playlistName: store.state.playlists[activeBooking.playlistId]?.name || activeBooking.playlistId,
+            summary: formatScheduleSummary(activeBooking),
+          }
+        : null,
+      rotationMode: globalRotMode,
+      fairDeck: rotSummary
+        ? {
+            cycle: rotSummary.cycle,
+            seenCount: rotSummary.seenCount,
+            total: rotSummary.total,
+            fairnessPct: rotSummary.fairnessPct,
+            nextPluginId: rotSummary.nextPluginId,
+          }
+        : null,
+    },
+    playlists: remotePlaylists,
+    plugins: remotePlugins,
+    remoteActions,
+    quickLinks,
+  });
+});
+
 app.get('/api/status', checkAuth, (req, res) => {
   const active = getActivePlugin();
   const activeCache = active ? store.state.renderCache[active.id] || null : null;

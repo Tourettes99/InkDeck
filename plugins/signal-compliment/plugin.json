@@ -1,0 +1,121 @@
+{
+  "id": "signal-compliment",
+  "name": "SIGNAL // NOISE — Daily Compliment",
+  "description": "Daily black-and-white procedural line art (inspired by Vera Molnár & Joy Division waves) that calms from noisy edges into a serene signal framing a daily compliment. 100% local.",
+  "version": "1.0.0",
+  "author": "InkDeck 2.0",
+  "entry": "index.html",
+  "mode": "1bit",
+  "dither": "threshold",
+  "contrast": 1.12,
+  "gamma": 1,
+  "threshold": 152,
+  "sharpen": false,
+  "darkGrayLut": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 10000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "auto"
+  },
+  "configSchema": {
+    "language": {
+      "type": "select",
+      "label": "Compliment Language",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "da",
+          "label": "Dansk"
+        }
+      ],
+      "help": "Language for the daily compliment and edition labels."
+    },
+    "artMode": {
+      "type": "select",
+      "label": "Line-Art Motif",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Auto (Daily Rotation)"
+        },
+        {
+          "value": "wave-field",
+          "label": "Harmonic Wave Ridges"
+        },
+        {
+          "value": "flow-lines",
+          "label": "Vector Flow Field"
+        },
+        {
+          "value": "interference",
+          "label": "Radial Interference"
+        },
+        {
+          "value": "molnar-grid",
+          "label": "Molnár Ordered Chaos"
+        }
+      ],
+      "help": "Procedural black-and-white line art style."
+    },
+    "density": {
+      "type": "select",
+      "label": "Line Density",
+      "options": [
+        {
+          "value": "sparse",
+          "label": "Minimal / Sparse"
+        },
+        {
+          "value": "normal",
+          "label": "Balanced (Recommended)"
+        },
+        {
+          "value": "dense",
+          "label": "Intricate / Dense"
+        }
+      ],
+      "help": "Controls spacing of black-and-white ink lines."
+    },
+    "customMessage": {
+      "type": "text",
+      "label": "Custom Compliment (Optional)",
+      "placeholder": "Leave empty for daily rotation",
+      "help": "Pin a personal note or compliment in the center plaque."
+    },
+    "timezone": {
+      "type": "text",
+      "label": "Timezone",
+      "placeholder": "Europe/Copenhagen",
+      "help": "IANA timezone used for daily rotation."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Optional Art Seed",
+      "placeholder": "Leave empty for daily seed",
+      "help": "Lock a specific line-art composition."
+    }
+  },
+  "defaultConfig": {
+    "language": "en",
+    "artMode": "auto",
+    "density": "normal",
+    "customMessage": "",
+    "timezone": "Europe/Copenhagen",
+    "seed": ""
+  },
+  "tags": [
+    "1bit",
+    "art",
+    "compliments",
+    "line-art",
+    "generative",
+    "minimal",
+    "local"
+  ]
+}
