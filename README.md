@@ -1,8 +1,8 @@
 # InkDeck
 
-**A 100% self-hosted, cloud-free e-paper webapp platform, PC sync server, content-adaptive C++17 image engine, and custom ESP32-C3 firmware for the TRMNL OG (7.5" 800 × 480).**
+**A 100% self-hosted, cloud-free e-paper webapp platform, multi-user Web Studio (v2.0.0), native Kotlin Android Universal Wi-Fi Remote, content-adaptive C++17 image engine, and custom ESP32-C3 firmware (v1.1.1) for the TRMNL OG (7.5" 800 × 480).**
 
-Build any screen with HTML, CSS, JavaScript, SVG, Three.js, WebGL shaders, or native C++17 generators. Your PC renders each plugin in headless Chromium, automatically selects the optimal 1-bit or 2-bit perceptual e-paper pipeline in native C++17, packs a lossless CRC32-verified `.inkd` framebuffer, and serves it over Wi-Fi. The TRMNL OG wakes on schedule (or on button press), fetches only changed frames, streams pixels directly to the UC8179 display controller, shuts down the high-voltage charge pump, and returns to deep sleep.
+Build any screen with HTML, CSS, JavaScript, SVG, Three.js, WebGL shaders, or native C++17 generators. Your PC renders each plugin in headless Chromium, automatically selects the optimal 1-bit or 2-bit perceptual e-paper pipeline in native C++17, packs a lossless CRC32-verified `.inkd` framebuffer atomically (with hash-addressed snapshots), and serves it over Wi-Fi. The TRMNL OG wakes on schedule (or on button press), fetches only changed frames, streams pixels directly to the UC8179 display controller, shuts down the high-voltage charge pump, and returns to deep sleep.
 
 Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 17 bundled plugins on Windows **without flashing any hardware first**.
 
@@ -20,7 +20,13 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
 
 - [Architecture Overview](#architecture-overview)
 - [Core Features](#core-features)
-  - [InkDeck Studio (Web Control Panel)](#inkdeck-studio-web-control-panel)
+  - [InkDeck 2.0 Studio & Navigation Pages](#inkdeck-20-studio--navigation-pages)
+  - [Multi-Profile System & Isolated Plugin Storage](#multi-profile-system--isolated-plugin-storage)
+  - [Android Universal Wi-Fi Remote (`android-remote/`)](#android-universal-wi-fi-remote-android-remote)
+  - [Fair-Deck Rotation Engine (Guaranteed Coverage)](#fair-deck-rotation-engine-guaranteed-coverage)
+  - [Plugin Sketchpad & AI Prompt Builder (`/sketch`)](#plugin-sketchpad--ai-prompt-builder-sketch)
+  - [6-Tile Live Inspiration Board & Full-Catalog Indexer (`/inspiration`)](#6-tile-live-inspiration-board--full-catalog-indexer-inspiration)
+  - [Theme Studio (`/themes`) & Full DA/EN i18n](#theme-studio-themes--full-daen-i18n)
   - [1-Minute Quick Peek Mode](#1-minute-quick-peek-mode)
   - [Multi-Playlist System & Conflict-Free Booking Engine](#multi-playlist-system--conflict-free-booking-engine)
   - [Power Profiles & 7-Day Battery Estimator](#power-profiles--7-day-battery-estimator)
@@ -29,12 +35,6 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
   - [Phone QR Companion Apps](#phone-qr-companion-apps)
 - [All 17 Bundled Plugins](#all-17-bundled-plugins)
 - [Quick Start (Windows)](#quick-start-windows)
-  - [1. Install & Build Native Engines](#1-install--build-native-engines)
-  - [2. Run Locally (Loopback)](#2-run-locally-loopback)
-  - [3. Enable LAN Mode for Your Display & Phone](#3-enable-lan-mode-for-your-display--phone)
-  - [4. Build & Flash the TRMNL OG Firmware](#4-build--flash-the-trmnl-og-firmware)
-  - [5. First-Time Device Provisioning (3 Methods)](#5-first-time-device-provisioning-3-methods)
-  - [6. Optional: Start Automatically at Windows Sign-In](#6-optional-start-automatically-at-windows-sign-in)
 - [Optional Plugin Setup (Photos & World Cities)](#optional-plugin-setup-photos--world-cities)
 - [Environment Configuration Reference](#environment-configuration-reference)
 - [Binary Frame Protocol (`.inkd` v1)](#binary-frame-protocol-inkd-v1)
@@ -55,12 +55,16 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
 ```mermaid
 flowchart LR
     subgraph PC["Windows PC (InkDeck Server v2.0.0)"]
-        P["Plugins (HTML/CSS/JS + data.js + C++17)"] --> C["Persistent Headless Chromium\n800 × 480 @ 1x"]
+        P["Per-Profile Plugins\n(HTML/CSS/JS + data.js + C++17)"] --> C["Persistent Headless Chromium\n800 × 480 @ 1x"]
         C --> E["C++17 adaptive_epaper.exe\n(6 perceptual profiles)\n+ JS fallback"]
-        E --> F[".inkd v1 Frame\nCRC32 + SHA-256"]
-        S["InkDeck Studio\nhttp://127.0.0.1:8787"] --- API["Express REST API\nScheduler + Power Model"]
-        M["Phone Companion Pages\n/done · /intake · /cards"] --- API
+        E --> F[".inkd v1 Atomic Snapshots\nCRC32 + SHA-256 + Gallery PNG"]
+        S["InkDeck 2.0 Web Studio\n13 Pages + Profiles + Sketchpad"] --- API["Express REST API\nFair-Deck + Scheduler + Power"]
+        M["Phone QR Companion Pages\n/done · /intake · /cards"] --- API
         API --- F
+    end
+
+    subgraph PHONE["Android Phone (APK v2.0.0)"]
+        APP["Universal Wi-Fi TV Remote\nKotlin + Jetpack Compose"]
     end
 
     subgraph HW["TRMNL OG (ESP32-C3 + Firmware v1.1.1)"]
@@ -72,42 +76,116 @@ flowchart LR
     end
 
     F <-->|"LAN Wi-Fi (HTTP)"| D
+    APP <-->|"/api/remote/manifest"| API
 ```
 
 **Version numbers to keep straight:**
-- **PC Sync Server & Studio:** `2.0.0` (`server/package.json`)
+- **PC Sync Server & Web Studio:** `2.0.0` (`server/package.json`)
+- **Android Universal Wi-Fi Remote:** `2.0.0` (`releases/InkDeck-Remote-v2.0.0.apk`, `android-remote/app/build.gradle.kts`)
 - **TRMNL OG Firmware:** `1.1.1` (`firmware/platformio.ini`, `INKDECK_VERSION`)
-
----
-
-### Android Universal Wi-Fi Remote (`android-remote/`)
-
-Install [`releases/InkDeck-Remote-v2.0.0.apk`](releases/InkDeck-Remote-v2.0.0.apk) on any Android 8.0+ phone over USB or Wi-Fi to control your InkDeck server and TRMNL OG like a universal TV remote:
-
-- **Server-driven controllability (`GET /api/remote/manifest`)**: Fetches plugins, playlists, profiles, colored action keys (`Clean`, `Refresh`, `New Cycle`, `Sched ON/OFF`), dynamic extra server controls, and companion page links automatically every 8 seconds — new server features appear on the remote **without rebuilding the APK**.
-- **Ergonomic TV remote layout**: Live 800×480 e-paper mini screen, tactile circular D-Pad (`▲/▼` playlist, `◀/▶` plugin, `OK` 1-min peek), haptic feedback, profile/PIN switcher, numbered **Channels** tab, and an embedded **Server Hub** WebView for every InkDeck 2.0 page.
-- **Edit Server URL**: Tap the top-left server bezel inside the app to point to your PC's Wi-Fi IP (`http://<your-pc-ip>:8787`).
 
 ---
 
 ## Core Features
 
-> **What's New in InkDeck 2.0:**
-> The dashboard & server jumped from `1.0.0` to **`2.0.0`** with a full hamburger navigation drawer, auto-updating **Plugin Gallery** (`/gallery`), permanent **Year Timeline** (`/timeline`), **Year Calendar** (`/calendar`), Pinterest-style **Inspiration Board** (`/inspiration`) & **Saved Pins** (`/saved`), **Recharge Planner** (`/recharge`), **Device Health & Log** (`/health`), **JSON Backup & Restore** (`/backup`), **Theme Studio** (`/themes` with strict Light/Dark procedural generator), **Settings** (`/settings` + full DA/EN i18n), **Netflix-style Multi-Profile System** (`/profiles` with PIN lock & isolated blank per-profile plugin storage), and the 800×480 **Plugin Sketchpad & AI Prompt Builder** (`/sketch`).
+### InkDeck 2.0 Studio & Navigation Pages
 
-### InkDeck Studio (Web Control Panel)
+Served at `http://127.0.0.1:8787` (or your PC's LAN IP when `INKDECK_HOST=0.0.0.0`), Studio includes a shared **hamburger navigation drawer** (`server/public/nav.js`), top-bar profile switcher pill, automatic Dark/Light/Custom Theme loading, and instant DA/EN UI translation (`server/public/i18n.js`).
 
-Served at `http://127.0.0.1:8787` (or your PC's LAN IP when `INKDECK_HOST=0.0.0.0`), Studio gives you full local control with live 1:1 previews.
+| Route | Page | Purpose |
+| --- | --- | --- |
+| `/` | **Studio** | Live 1:1 e-paper preview, raw toggle, Fair-Deck rotation panel, playlists (create/duplicate/delete), bookings, power estimator, dynamic plugin config, USB-C setup |
+| `/profiles` | **Profiles** | Netflix-style `"Who's using InkDeck?"` switcher with avatars, colors, optional 4-digit PIN lock, manage mode & live per-profile counts |
+| `/gallery` | **Plugin Gallery** | Auto-replacing saved PNG renders (`data/gallery/<id>.png`), search/filter, raw vs e-paper lightbox & one-click re-sync |
+| `/timeline` | **Year Timeline** | Permanent yearly display log (`year-timeline.json`), activity heatmap, monthly bars & top plugins |
+| `/calendar` | **Year Calendar** | Full 12-month visual booking planner with playlist filter pills, `Any day` / `Dominates` mode & single-month zoom |
+| `/inspiration` | **Live Inspiration** | 6 large vertical auto-flipping **Live Tiles** backed by a polite full-catalog background indexer (`trmnl.com/recipes` & `/integrations`) |
+| `/saved` | **Saved Pins** | Expandable accordion list of pinned inspiration items with persistent notes, side-by-side compare tray & combined AI prompt copy |
+| `/sketch` | **Plugin Sketchpad** | True 800×480 e-paper drawing board with starter wireframes, AI annotation colors, copy-image button & live native InkDeck AI prompt builder |
+| `/themes` | **Theme Studio** | 8 presets, strict Light/Dark mode toggle, 11 color pickers, typography/density/radius/shadow controls, WCAG contrast fixer & seeded procedural generator |
+| `/recharge` | **Recharge Planner** | Lightweight battery recharge reminder reusing the 7-day power model + one-click `.ics` calendar download |
+| `/health` | **Device Health & Log** | Live telemetry, uptime, unchanged-sync counter & searchable/type-filtered log with CSV export |
+| `/backup` | **Backup & Restore** | Pure JSON `inkdeck-backup-v1` export/import with automatic pre-restore safety snapshots in `backups/` |
+| `/settings` | **Settings** | Theme (`light`/`dark`), language (`da`/`en`), default peek duration/step, recharge alert thresholds & display calibration metadata |
 
 ![InkDeck Studio interface](docs/studio.png)
 
-- **Live 1:1 e-paper preview** simulating real UC8179 reflectance tones, plus a **Raw browser image** toggle to compare the original Chromium capture against the converted e-paper pixels.
-- **Render telemetry bar** showing resolution (`800×480`), selected depth (`1-bit` / `2-bit`), native algorithm name, ink coverage percentage (level `0` pixels), and render duration in milliseconds.
-- **Instant plugin controls**: `← Previous`, `Next →`, `Render again`, `Clean display` (queues a full black→white anti-burn-in flush on next sync), `Show now`, and `1 min` quick peek.
-- **Dynamic plugin configuration**: schema-driven forms declared in each plugin's `plugin.json` (`configSchema`), including a built-in city geocoder (`GET /api/geocode`) for weather plugins.
-- **Device telemetry panel**: firmware version, battery voltage/percentage, Wi-Fi RSSI, IP address, boot count, total refreshes, fast-refresh streak, last render time, last sync action, and next scheduled wake.
-- **Built-in USB-C setup tool**: scan serial ports and push Wi-Fi credentials + server URL directly from Studio without external serial tools.
-- **Hot-reload**: `chokidar` watches `plugins/` and automatically re-renders plugins when files change on disk.
+- **Live 1:1 e-paper preview** simulating real UC8179 reflectance tones, plus a **Raw browser image** toggle to compare the original Chromium capture against converted e-paper pixels.
+- **Render telemetry bar** showing resolution (`800×480`), selected depth (`1-bit` / `2-bit`), native algorithm name, ink coverage percentage, and render duration in milliseconds.
+- **Atomic & race-free frame delivery**: frames (`latest.inkd`, `preview.png`, `raw.png`) are written via `tmp + rename`, alongside hash-addressed `<hash>.inkd` snapshots so a render landing mid-download never corrupts a transfer.
+- **Instant plugin controls**: `← Previous`, `Next →`, `Render again`, `Clean display`, `Show now`, and `1 min` quick peek.
+- **Dynamic plugin configuration**: schema-driven forms declared in each plugin's `plugin.json` (`configSchema`), including a built-in city geocoder (`GET /api/geocode`).
+- **Hot-reload**: `chokidar` watches the **active profile's** `plugins/` directory and automatically re-renders edited plugins (with a `clearTimeout` guard and `preRenderInFlight` overlap protection).
+
+---
+
+### Multi-Profile System & Isolated Plugin Storage
+
+Each user gets a **completely isolated InkDeck space** (`server/src/profileStore.js`, `server/src/config.js`):
+
+- **Primary profile (`default`)** stays mapped directly to `data/` and root `plugins/` (zero migration risk, cannot be deleted).
+- **Every new profile (`data/profiles/<id>/`)** gets its own isolated:
+  - **`plugins/` directory** — new profiles start with a **100% blank view (0 plugins)** and never leak into other profiles.
+  - **`plugin-storage/<pluginId>/`** + per-profile runtime cache/state files for all stateful plugins (`getActiveDataDir()` / `storageDir` passed to every `data.js`).
+  - Playlists, schedules, Fair-Deck memory, power plans, settings, theme, language, timeline, saved pins, done/intake logs, weather card collections, rendered frames, and gallery PNGs.
+- **Optional 4-digit PIN lock** (SHA-256 hashed) per profile, 16 emoji avatars, 8 accent colors, and one-click switching from `/profiles`, the top-bar avatar pill, or the Android Remote.
+- Shared read-only catalogs (`world-cities.tsv`, `inspiration-cache.json`) remain shared to save disk space and bandwidth.
+
+---
+
+### Android Universal Wi-Fi Remote (`android-remote/`)
+
+Install [`releases/InkDeck-Remote-v2.0.0.apk`](releases/InkDeck-Remote-v2.0.0.apk) (or build from `android-remote/` with Android SDK 36 & JDK 21) on any Android 8.0+ phone to control your InkDeck server and TRMNL OG like a universal TV remote:
+
+- **Server-driven controllability (`GET /api/remote/manifest`)**: Fetches plugins, playlists, profiles, colored action keys (`Clean`, `Refresh`, `New Cycle`, `Sched ON/OFF`), dynamic extra server controls (`Mode`, `Auto-Pace`, `Sync Gallery`, `Reload Plugins`, `Cancel 1m Peek`), and companion page links automatically every **8 seconds** — new server features appear on the remote **without rebuilding the APK**.
+- **Ergonomic TV remote layout** (native Kotlin + Jetpack Compose, Material 3 dark hardware chassis with haptic feedback):
+  - **Remote tab**: Live 800×480 e-paper mini screen, tactile circular D-Pad (`▲/▼` playlist, `◀/▶` plugin, center **`OK` 1-min peek**), 4 classic colored action keys, live playlist strip, and dynamic server control grid.
+  - **Channels tab**: Every plugin in the active profile listed as numbered TV channels (`CH 01`, `CH 02`, ...) with `ON SCREEN` / `QUEUED` / `UNSEEN` / `SEEN N×` pills and 1-tap **Show** / **1m**.
+  - **Server Hub tab**: Grid of all InkDeck 2.0 companion pages opening live inside an embedded Android `WebView`.
+  - **Profile / PIN switcher** & editable **Wi-Fi Server URL** dialog (`http://192.168.1.100:8787` default placeholder in this repo; tap the top-left server bezel to set your PC's LAN IP).
+
+```powershell
+# Optional: build the APK from source (requires JDK 21 + Android SDK Platform 36)
+.\android-remote\gradlew.bat -p android-remote assembleDebug --no-daemon
+# Install over USB debugging
+adb install -r android-remote\app\build\outputs\apk\debug\app-debug.apk
+```
+
+---
+
+### Fair-Deck Rotation Engine (Guaranteed Coverage)
+
+Built in `server/src/rotationEngine.js` so adding more plugins never buries them behind short booking windows:
+
+- **Zero daily reset**: Switching into a scheduled playlist **no longer resets to `#1`** — every playlist stores its own persistent rotation deck (`rotationState` in `state.json`) and picks up where it left off yesterday.
+- **Unseen-first / least-recently-shown priority**: Newly added plugins jump straight to the front of the deck, and every plugin is guaranteed **once per cycle** before any plugin repeats (no back-to-back repeats across cycle rollovers).
+- **Seeded from real display history**: On first boot, seeds `lastShown` counts/timestamps from `year-timeline.json` so over-displayed plugins yield immediately.
+- **Two selectable modes**: **`Smart Fair Deck`** *(default)* or **`Sequential (resumes cursor)`** via `POST /api/rotation` / `POST /api/rotation/reset`.
+- **Optional `Auto-Pace` in booking windows** *(default OFF to preserve 1-hour battery savings)*: when checked, automatically calculates ideal sleep intervals (floored at 15 min) so every plugin in a playlist fits inside a single booking window.
+- Keeps **`/timeline`**, **`/calendar`**, and all existing bookings 100% intact.
+
+---
+
+### Plugin Sketchpad & AI Prompt Builder (`/sketch`)
+
+- True **800×480 e-paper drawing canvas** with `Pen`, `Box`, `Circle`, `Line`, `Arrow`, `Text`, `QR` stamp, `Chart` wireframe stamp, `Erase`, `Undo`/`Redo` (`Ctrl+Z`/`Ctrl+Y`), and keyboard shortcuts (`P`, `R`, `C`, `L`, `A`, `T`, `E`).
+- Exact **4-gray UC8179 ink swatches** plus **Red / Blue AI annotation colors** (the prompt explicitly tells your AI agent not to render annotation arrows).
+- Toggleable overlay **guides** (`Thirds & Halves`, `Grid 20px`, `Grid 40px`) kept off exported PNGs, **6 starter wireframes**, per-profile `localStorage` autosave, **`Copy Image`** / **`Download PNG`**, and a live **Native InkDeck AI Prompt Builder** populated with your active profile, playlists, render style, cadence, feature chips, and custom instructions.
+
+---
+
+### 6-Tile Live Inspiration Board & Full-Catalog Indexer (`/inspiration`)
+
+- Replaces long scrolling grids with **6 large vertical Live Tiles** (3×2 desktop, 2×3 tablet, 1×6 mobile) that auto-rotate cards every **10 minutes** (matching the 10-minute background freshness poll) with hover-to-pause and manual `‹` / `›` pagers.
+- **Polite full-catalog background crawler** (`syncFullCatalog()` in `server/src/inspirationStore.js`) incrementally indexes public `trmnl.com/recipes` and `trmnl.com/integrations` pages (350 ms spacing, saved every 3 pages, resumes cleanly across restarts) while the 10-minute timer refreshes only pages 1–2 for new submissions.
+- Filters by **`All` / `Recipes` / `Plugins` / `Pinned ★`**, **`Newest` / `Oldest`**, search query, and `Only screen previews`. Saved pins sync directly with **`/saved`** (expandable notes + side-by-side compare + combined AI prompt copy).
+
+---
+
+### Theme Studio (`/themes`) & Full DA/EN i18n
+
+- **8 curated presets** tagged `LIGHT` / `DARK`, strict top **`Light Mode` / `Dark Mode`** switcher (`adaptThemeToMode()`), 11 live color pickers, typography/density/radius/border/shadow/scale sliders, sticky live mini preview, **WCAG contrast checker + auto-fix**, custom named preset saving, JSON export/import, and a **seeded procedural theme generator** (6 color harmonies × 5 archetypes).
+- Full-app flicker-free **DA → EN translator** (`server/public/i18n.js`) with `WeakMap` idempotency and synchronous `window.INKDECK_T()` updates.
 
 ---
 
@@ -129,7 +207,7 @@ Organize plugins into named playlists (e.g., `Standard`, `Work`, `Art`, `Games`,
 
 ![Playlist schedule modal showing conflict detection](docs/schedule.png)
 
-- **Create, rename, edit, delete, and reorder** playlists and their items directly from the dropdown in Studio.
+- **Create, rename, duplicate, edit, delete, and reorder** playlists and their items directly from the dropdown in Studio (`POST /api/playlists/:id/duplicate` preserves per-playlist power profiles).
 - **Flexible booking types**: `daily`, `weekly`, `monthly`, `yearly`, exact date/time `period`, and `custom`.
 - **Active / Ignore filter toggles** (`custom` mode): selectively enable only the rules you care about — **Time (`HH:MM–HH:MM`)**, **Weekdays**, **Day of month**, **Annual date range**, and/or **Specific date range** — and ignore the rest.
 - **24-hour visual reservation bar**: pick any date to inspect reserved blocks at a glance.
@@ -226,7 +304,7 @@ Built with **PlatformIO Core**, **Espressif32 6.10.0**, **Arduino**, **ArduinoJs
   - Enforces a full 1-bit refresh after `maxFastRefreshes` (1–10, default 4), on bit-depth change, or every **4 hours** of accumulated timer sleep.
   - Runs a **24-hour deep clearing cycle** (solid black pass → solid white pass → new frame) that can interrupt unchanged skips.
   - Checkpoints refresh counts to NVS every 5 refreshes.
-- **90-second hardware watchdog** (`esp_task_wdt`).
+- **90-second hardware watchdog** (`esp_task_wdt`) + **v1.1.1 hardening**: `storageNormalizeServerUrl()` URL normalization, named refresh constants, pre-apply serial JSON validation + `identify` command (`serial_config.cpp`), single-pass captive portal template substitution (`captive_portal.cpp`), `PLANE_DUPLICATE` status-screen ghosting fix (`display_engine.cpp`), and Wi-Fi radio shutdown before HV refresh on offline screen (`main.cpp`).
 - **Custom splash & offline screens**: PackBits-RLE compressed 800 × 480 bitmaps (`firmware/include/splash_screens.h`) for cold boot welcome, PC offline (retries: 2, 10, 20, then 30 min), and Wi-Fi offline (after 3 failures, grows by 5 min to 30 min). Regenerate anytime with `node scripts/generate-splash-screens.mjs`.
 - **Three `panelVariant` profiles**: `0` standard 4-gray (default for OG), `1` Gen 2, `2` darker V2 4-gray LUT. `darkGrayLut` flag forces V2 4-gray. Rotation combines device flip and frame flag via XOR.
 
@@ -441,31 +519,42 @@ node server/cli.js provision COM5 "WiFi" "Pass" http://192.168.1.50:8787
 
 Routes marked **[T]** run `checkAuth` when `INKDECK_TOKEN` is set (accepts `Authorization: Bearer <token>` or `?token=<token>`).
 
-### Device & OTA
+### Device, Remote & OTA
 - `GET /api/device/next` **[T]** — Primary firmware sync endpoint (returns refresh plan, `.inkd` frame URL, SHA-256 hash, sleep duration, peek ticks, or OTA offer)
-- `GET /api/device/frame/:pluginId/:hash.inkd` **[T]** — Download verified `.inkd` binary frame
+- `GET /api/device/frame/:pluginId/:hash.inkd` **[T]** — Download verified `.inkd` binary frame (hash-addressed snapshot with strict `pluginId`/`hash` validation)
 - `GET /api/device/ota` **[T]** — Download staged OTA firmware binary
 - `POST /api/device/clean` **[T]** — Queue anti-burn-in black→white clearing cycle
+- `GET /api/remote/manifest` **[T]** — Server-driven live control manifest consumed by the Android Universal Wi-Fi Remote APK
 
-### Plugins, Rendering & Quick Peek
-- `GET /api/status` **[T]** — Full server, playback, power report, device telemetry, and recent event history
-- `GET /api/plugins` **[T]** / `GET /api/plugins/:id` **[T]** — List or inspect plugins and last render stats
-- `POST /api/plugins` **[T]** — Upload/install plugin (`manifest`, `files`, optional `playlistId`, `activate`, `render`, `refreshMode`)
-- `PUT /api/plugins/:id/config` **[T]** — Update plugin config JSON and optionally re-render
-- `POST /api/plugins/:id/render` **[T]** — Force fresh Chromium + C++17 adaptive render
-- `POST /api/plugins/:id/activate` **[T]** — Activate plugin immediately
-- `DELETE /api/plugins/:id` **[T]** — Remove plugin
-- `POST /api/plugins/reload` **[T]** — Reload `plugins/` from disk
-- `POST /api/plugins/:id/peek` **[T]** — Queue 1-minute quick peek (`durationSeconds`, `stepSeconds`)
-- `DELETE /api/peek` **[T]** — Cancel active peek and restore prior plugin/playlist
+### Profiles (Multi-User Isolated Workspaces)
+- `GET /api/profiles` **[T]** / `POST /api/profiles` **[T]** / `PUT /api/profiles/:id` **[T]** / `DELETE /api/profiles/:id` **[T]**
+- `POST /api/profiles/switch` **[T]** — Switch active profile (validates optional 4-digit PIN, reloads all stores, plugin dir, watcher & gallery, queues TRMNL refresh)
+
+### Plugins, Rendering, Gallery & Quick Peek
+- `GET /api/status` **[T]** — Full server (`2.0.0`), playback, Fair-Deck rotation, power report, device telemetry & history
+- `GET /api/plugins` **[T]** / `GET /api/plugins/:id` **[T]** — List or inspect plugins in the active profile
+- `POST /api/plugins` **[T]** — Upload/install plugin into the active profile's `plugins/` folder
+- `PUT /api/plugins/:id/config` **[T]** / `POST /api/plugins/:id/render` **[T]** / `POST /api/plugins/:id/activate` **[T]** / `DELETE /api/plugins/:id` **[T]** / `POST /api/plugins/reload` **[T]**
+- `POST /api/plugins/:id/peek` **[T]** / `DELETE /api/peek` **[T]** — Queue or cancel 1-minute quick peek
 - `GET /api/plugins/:id/preview.png`, `GET /api/plugins/:id/raw.png`, `GET /api/preview/current.png` — Public preview PNGs
+- `GET /api/gallery` **[T]**, `GET /api/gallery/:id.png`, `POST /api/gallery/sync` **[T]** — Auto-updating PNG gallery
 
-### Playlists, Power & Schedules
-- `GET /api/playlists` **[T]** / `POST /api/playlists` **[T]** / `PUT /api/playlists/:id` **[T]** / `DELETE /api/playlists/:id` **[T]**
+### Playlists, Fair-Deck Rotation, Power & Schedules
+- `GET /api/playlists` **[T]** / `POST /api/playlists` **[T]** / `PUT /api/playlists/:id` **[T]** / `POST /api/playlists/:id/duplicate` **[T]** / `DELETE /api/playlists/:id` **[T]**
 - `POST /api/playlists/:id/select` **[T]** / `POST /api/playlists/:id/toggle/:pluginId` **[T]**
 - `POST /api/playlist` **[T]** / `POST /api/playlist/step` **[T]** / `POST /api/playlist/toggle/:id` **[T]**
+- `POST /api/rotation` **[T]** / `POST /api/rotation/reset` **[T]** — Switch `fair-deck` / `round-robin`, toggle `autoPaceInWindow`, or reset cycle
 - `POST /api/power` **[T]** — Update global or per-playlist sleep duration & active window
 - `GET /api/schedules` **[T]** / `POST /api/schedules/check` **[T]** / `POST /api/schedules` **[T]** / `PUT /api/schedules/:id` **[T]** / `DELETE /api/schedules/:id` **[T]** / `POST /api/schedules/settings` **[T]**
+
+### Studio 2.0 Pages & Data APIs
+- `GET /api/timeline` **[T]** — Yearly display history, heatmap & top plugins
+- `GET /api/calendar` **[T]** — 12-month visual booking planner (`?year=YYYY`)
+- `GET /api/inspiration` **[T]**, `POST /api/inspiration/refresh` **[T]**, `GET /api/inspiration/pinned` **[T]**, `POST /api/inspiration/pin` **[T]**, `PATCH /api/inspiration/pin` **[T]**
+- `GET /api/recharge` **[T]**, `GET /api/recharge/reminder.ics` — Recharge planner & `.ics` download
+- `GET /api/health` **[T]** — Device health & searchable/CSV-exportable sync log
+- `GET /api/backup/manifest` **[T]**, `GET /api/backup/export` **[T]**, `POST /api/backup/import` **[T]**
+- `GET /api/settings` **[T]**, `PUT /api/settings` **[T]** — Theme, customTheme, savedThemes, language, peek & calibration prefs
 
 ### Phone Companion Pages & APIs
 - `GET /done`, `GET /api/done`, `POST /api/done`, `PATCH /api/done/:id`, `DELETE /api/done/:id`
@@ -501,10 +590,10 @@ InkDeck/
 ├── server/                    # Node.js 24 PC Sync Server & Web Studio (v2.0.0)
 │   ├── cli.js                 # Automation & AI agent CLI
 │   ├── native/                # adaptive_epaper.cpp + build.bat → adaptive_epaper.exe
-│   ├── public/                # Studio UI + mobile pages (done.html, intake.html, cards.html, cards-live.html)
-│   └── src/                   # Express API, scheduler, powerEstimator, stores, pluginManager, renderer
+│   ├── public/                # 13 Studio pages + nav.js + i18n.js + mobile QR pages (done, intake, cards)
+│   └── src/                   # Express API, rotationEngine, profileStore, settingsStore, timelineStore, inspirationStore, scheduler, powerEstimator, pluginManager, renderer
 ├── plugins/                   # 17 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
-├── android-remote/            # Native Kotlin + Jetpack Compose Universal Wi-Fi TV Remote app
+├── android-remote/            # Native Kotlin + Jetpack Compose Universal Wi-Fi TV Remote app (v2.0.0)
 ├── releases/                  # Compiled installable Android APK (InkDeck-Remote-v2.0.0.apk)
 ├── scripts/                   # Start, build-native, flash, autostart, Three.js setup, city builder, compare-frames
 ├── docs/                      # Detailed guides (setup.md, engine.md, firmware.md) + reference screenshots
