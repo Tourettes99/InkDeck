@@ -51,6 +51,15 @@ import {
   resolveActiveSchedule,
 } from './scheduler.js';
 import { computePowerReport } from './powerEstimator.js';
+import {
+  VALID_ROTATION_MODES,
+  computeAutoPaceSeconds,
+  getRotationSummary,
+  pickNextPlugin,
+  recordPluginShown,
+  resetPlaylistCycle,
+  seedRotationFromTimeline,
+} from './rotationEngine.js';
 
 // ============================================================================
 // InkDeck 2.0 - PC Sync Server, Headless Renderer, Plugin API & Web Studio
@@ -94,6 +103,11 @@ syncGalleryFromExistingFrames();
 const seededCount = timeline.seedFromHistory(store.state.history, (id) => plugins.get(id));
 if (seededCount > 0) {
   console.log(`[TIMELINE] Seeded ${seededCount} real display event(s) from existing history`);
+}
+const rotSeeded = seedRotationFromTimeline(store.state.playlists, timeline.data?.entries || []);
+if (rotSeeded > 0) {
+  store.save();
+  console.log(`[ROTATION] Seeded fair-deck memory with ${rotSeeded} real display event(s) from Årstidslinje`);
 }
 
 const app = express();
@@ -168,11 +182,15 @@ async function applyScheduledPlaylistIfNeeded(shouldRender = false) {
       if (switchedPlaylist || switchedBooking) {
         lastAppliedBookingId = activeBooking.id;
         store.state.activePlaylistId = targetPl.id;
-        store.state.playlistIndex = 0;
-        if (!validItems.includes(store.state.activePluginId)) {
-          selectPluginForDisplay(validItems[0], 'full');
+        // Fair-Deck Rotation: NEVER reset to #1 when switching playlists!
+        // Pick the least-recently-shown / next unseen plugin in this playlist's persistent deck.
+        const nextId = pickNextPlugin(targetPl, validItems, store.state.rotationMode || 'fair-deck', false) || validItems[0];
+        const nextIdx = validItems.indexOf(nextId);
+        store.state.playlistIndex = nextIdx >= 0 ? nextIdx : 0;
+        if (store.state.activePluginId !== nextId) {
+          selectPluginForDisplay(nextId, 'full');
           if (shouldRender) {
-            await renderPluginById(validItems[0], 'schedule-switch').catch(() => {});
+            await renderPluginById(nextId, 'schedule-switch').catch(() => {});
           }
         } else {
           store.save();
@@ -180,24 +198,27 @@ async function applyScheduledPlaylistIfNeeded(shouldRender = false) {
         store.addEvent('schedule_activated', {
           bookingId: activeBooking.id,
           playlistId: targetPl.id,
+          pluginId: nextId,
           summary: formatScheduleSummary(activeBooking),
         });
       }
       return activeBooking;
     }
   } else if (lastAppliedBookingId !== null) {
-    // Booking window just ended -> cleanly return to fallback playlist
+    // Booking window just ended -> cleanly return to fallback playlist WITHOUT resetting its cursor!
     lastAppliedBookingId = null;
     const fbId = store.state.fallbackPlaylistId;
     const fbPl = store.state.playlists[fbId];
     const validFb = (fbPl?.items || []).filter((id) => plugins.get(id));
     if (fbPl && validFb.length > 0 && store.state.activePlaylistId !== fbPl.id) {
       store.state.activePlaylistId = fbPl.id;
-      store.state.playlistIndex = 0;
-      if (!validFb.includes(store.state.activePluginId)) {
-        selectPluginForDisplay(validFb[0], 'full');
+      const nextId = pickNextPlugin(fbPl, validFb, store.state.rotationMode || 'fair-deck', false) || validFb[0];
+      const nextIdx = validFb.indexOf(nextId);
+      store.state.playlistIndex = nextIdx >= 0 ? nextIdx : 0;
+      if (store.state.activePluginId !== nextId) {
+        selectPluginForDisplay(nextId, 'full');
         if (shouldRender) {
-          await renderPluginById(validFb[0], 'schedule-fallback').catch(() => {});
+          await renderPluginById(nextId, 'schedule-fallback').catch(() => {});
         }
       } else {
         store.save();
@@ -375,13 +396,27 @@ function advancePlaylist(step = 1) {
   const activePl = store.getActivePlaylist();
   const list = (activePl.items || []).filter((id) => plugins.get(id));
   if (list.length === 0) return getActivePlugin();
-  const curIdx = list.indexOf(store.state.activePluginId);
-  const baseIdx = curIdx >= 0 ? curIdx : 0;
-  const nextIdx = (baseIdx + step + list.length) % list.length;
+
+  let nextId = null;
+  if (step > 0) {
+    // Persistent Fair-Deck or persistent Sequential cursor — guarantees 100% coverage!
+    nextId = pickNextPlugin(activePl, list, store.state.rotationMode || 'fair-deck', true);
+    if (nextId === store.state.activePluginId && list.length > 1) {
+      nextId = pickNextPlugin(activePl, list, store.state.rotationMode || 'fair-deck', true) || nextId;
+    }
+  } else {
+    // Manual "Previous" steps cleanly backward in list order
+    const curIdx = list.indexOf(store.state.activePluginId);
+    const baseIdx = curIdx >= 0 ? curIdx : 0;
+    const prevIdx = (baseIdx + step + list.length) % list.length;
+    nextId = list[prevIdx];
+  }
+
+  const nextIdx = Math.max(0, list.indexOf(nextId));
   store.state.playlistIndex = nextIdx;
-  store.state.activePluginId = list[nextIdx];
+  store.state.activePluginId = nextId || list[0];
   store.save();
-  return plugins.get(list[nextIdx]);
+  return plugins.get(store.state.activePluginId);
 }
 
 function selectPluginForDisplay(pluginId, refreshMode = 'full') {
@@ -779,6 +814,17 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
     let targetSleep = smart.sleepSeconds;
     let wokeForMorning = false;
 
+    // Optional Auto-Pace: when explicitly enabled, fit all plugins into the active booking window!
+    const useAutoPace = Boolean(activePl?.autoPaceInWindow ?? store.state.autoPaceInWindow);
+    if (useAutoPace && !smart.sleepingUntilWindow && store.state.scheduleEnabled) {
+      const curBooking = resolveActiveSchedule(store.state.schedules, nowDate);
+      const validInPl = (activePl.items || []).filter((id) => plugins.get(id));
+      const paced = computeAutoPaceSeconds(curBooking, validInPl.length, targetSleep, 900);
+      if (paced && paced < targetSleep) {
+        targetSleep = paced;
+      }
+    }
+
     if (morningInfo && plugin.id === 'morning-phrases' && morningInfo.isInside && morningInfo.secondsUntilEnd) {
       // Hold the 08:00 Good Morning phrase cleanly for the full 1h 10m, then wake sharply at 09:10!
       targetSleep = Math.max(60, morningInfo.secondsUntilEnd);
@@ -836,6 +882,12 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
       rssi: telemetry.rssi,
     });
 
+    const isPeekDelivery = Boolean(store.state.activePeek && store.state.activePeek.pluginId === plugin.id);
+    if (!unchanged && !isPeekDelivery && activePl) {
+      recordPluginShown(activePl, plugin.id, nowDate.toISOString());
+      store.save();
+    }
+
     timeline.recordDisplayEvent({
       deviceId,
       pluginId: plugin.id,
@@ -843,7 +895,7 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
       playlistId: activePl?.id || null,
       playlistName: activePl?.name || null,
       bpp: cache.bpp,
-      action: store.state.activePeek && store.state.activePeek.pluginId === plugin.id ? 'peek' : action,
+      action: isPeekDelivery ? 'peek' : action,
       frameHash: cache.hash,
       unchanged,
       source: 'device',
@@ -951,6 +1003,8 @@ app.get('/api/status', checkAuth, (req, res) => {
     },
     playback: {
       mode: store.state.playbackMode,
+      rotationMode: store.state.rotationMode || 'fair-deck',
+      autoPaceInWindow: Boolean(store.state.autoPaceInWindow),
       activePluginId: store.state.activePluginId,
       activePlaylistId: store.state.activePlaylistId,
       fallbackPlaylistId: store.state.fallbackPlaylistId,
@@ -976,6 +1030,30 @@ app.get('/api/status', checkAuth, (req, res) => {
       usePluginInterval: Boolean(store.state.usePluginInterval),
     },
     powerReport,
+    rotation: (() => {
+      const globalMode = store.state.rotationMode || 'fair-deck';
+      const byPlaylist = {};
+      for (const pl of Object.values(store.state.playlists || {})) {
+        const valid = (pl.items || []).filter((id) => plugins.get(id));
+        const sum = getRotationSummary(pl, valid, globalMode);
+        const autoPaceOn = Boolean(pl.autoPaceInWindow ?? store.state.autoPaceInWindow);
+        const plBooking = (store.state.schedules || []).find((s) => s.playlistId === pl.id && s.useTime);
+        const pacedSec = autoPaceOn && plBooking
+          ? computeAutoPaceSeconds(plBooking, valid.length, getEffectivePowerProfile(pl).sleepSeconds, 900)
+          : null;
+        byPlaylist[pl.id] = {
+          ...sum,
+          autoPaceInWindow: autoPaceOn,
+          pacedSleepSeconds: pacedSec,
+        };
+      }
+      return {
+        mode: globalMode,
+        autoPaceInWindow: Boolean(store.state.autoPaceInWindow),
+        activeSummary: byPlaylist[store.state.activePlaylistId] || null,
+        byPlaylist,
+      };
+    })(),
     activeFrame: activeCache
       ? {
           pluginId: active.id,
@@ -1464,6 +1542,8 @@ async function reloadAllStoresForActiveProfile() {
   inspiration.load();
   settings.load();
   plugins.reloadAll();
+  seedRotationFromTimeline(store.state.playlists, timeline.data?.entries || []);
+  store.save();
   await plugins.restartWatcher();
   syncGalleryFromExistingFrames();
 }
@@ -1974,6 +2054,8 @@ app.post('/api/playlist', checkAuth, (req, res) => {
     ok: true,
     playback: {
       mode: store.state.playbackMode,
+      rotationMode: store.state.rotationMode || 'fair-deck',
+      autoPaceInWindow: Boolean(store.state.autoPaceInWindow),
       activePluginId: store.state.activePluginId,
       activePlaylistId: store.state.activePlaylistId,
       playlists: store.listPlaylists(),
@@ -2204,6 +2286,55 @@ app.post('/api/playlist/toggle/:id', checkAuth, (req, res) => {
   }
   store.save();
   res.json({ ok: true, playlist: activePl.items, activePlaylistId: activePl.id, playlists: store.listPlaylists() });
+});
+
+// ============================================================================
+// Fair-Deck Rotation API (Guaranteed Coverage & Optional Auto-Pace)
+// ============================================================================
+
+app.post('/api/rotation', checkAuth, (req, res) => {
+  const { scope = 'global', playlistId = null, rotationMode, autoPaceInWindow } = req.body || {};
+  if (scope === 'playlist') {
+    const pl = store.state.playlists[playlistId || store.state.activePlaylistId];
+    if (!pl) return res.status(404).json({ ok: false, error: 'Playlist ikke fundet' });
+    if (rotationMode === null) delete pl.rotationMode;
+    else if (VALID_ROTATION_MODES.has(rotationMode)) pl.rotationMode = rotationMode;
+    if (typeof autoPaceInWindow === 'boolean') pl.autoPaceInWindow = autoPaceInWindow;
+    store.save();
+    const valid = (pl.items || []).filter((id) => plugins.get(id));
+    return res.json({
+      ok: true,
+      summary: getRotationSummary(pl, valid, store.state.rotationMode || 'fair-deck'),
+    });
+  }
+
+  if (VALID_ROTATION_MODES.has(rotationMode)) {
+    store.state.rotationMode = rotationMode;
+  }
+  if (typeof autoPaceInWindow === 'boolean') {
+    store.state.autoPaceInWindow = autoPaceInWindow;
+  }
+  store.save();
+  const activePl = store.getActivePlaylist();
+  const valid = (activePl.items || []).filter((id) => plugins.get(id));
+  return res.json({
+    ok: true,
+    rotationMode: store.state.rotationMode,
+    autoPaceInWindow: Boolean(store.state.autoPaceInWindow),
+    summary: getRotationSummary(activePl, valid, store.state.rotationMode),
+  });
+});
+
+app.post('/api/rotation/reset', checkAuth, (req, res) => {
+  const pl = store.state.playlists[req.body?.playlistId || store.state.activePlaylistId];
+  if (!pl) return res.status(404).json({ ok: false, error: 'Playlist ikke fundet' });
+  const valid = (pl.items || []).filter((id) => plugins.get(id));
+  resetPlaylistCycle(pl, valid, store.state.rotationMode || 'fair-deck');
+  store.save();
+  return res.json({
+    ok: true,
+    summary: getRotationSummary(pl, valid, store.state.rotationMode || 'fair-deck'),
+  });
 });
 
 app.post('/api/device/clean', checkAuth, (req, res) => {

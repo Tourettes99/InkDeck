@@ -188,6 +188,26 @@
 
         <div id="activeBookingBanner" class="booking-pill-banner" hidden></div>
 
+        <div id="fairDeckBox" class="fair-deck-box">
+          <div class="fd-head">
+            <span class="fd-title" id="fdTitle">Fair Deck · Cyklus 1</span>
+            <span class="fd-badge mono" id="fdBadge">0/0 set</span>
+          </div>
+          <div class="fd-bar-track"><div class="fd-bar-fill" id="fdBarFill" style="width:0%"></div></div>
+          <div class="fd-next" id="fdNext">Alle plugins vises mindst én gang før nogen gentages.</div>
+          <div class="fd-controls">
+            <select id="selRotationMode" aria-label="Rotationsmetode">
+              <option value="fair-deck">Smart Fair Deck (ingen nulstilling)</option>
+              <option value="round-robin">Sekventiel (husker plads)</option>
+            </select>
+            <button id="btnResetCycle" class="btn small" type="button" title="Start ny Fair-Deck cyklus">Ny runde</button>
+          </div>
+          <label class="bool-row fd-pace-row">
+            <input type="checkbox" id="chkAutoPace" />
+            <span id="lblAutoPace">Auto-tilpas tempo så hele playlisten ses i hvert booking-vindue</span>
+          </label>
+        </div>
+
         <div id="newPlaylistBox" class="new-pl-box" hidden>
           <input id="inpNewPlName" type="text" placeholder="Navn på ny tom playliste (fx Jul, Kontor)..." />
           <button id="btnCreatePl" class="btn small primary" type="button">Opret</button>

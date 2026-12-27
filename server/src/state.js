@@ -7,6 +7,8 @@ const getStateFile = () => path.join(getActiveDataDir(), 'state.json');
 const DEFAULT_STATE = {
   version: '2.0.0',
   playbackMode: 'playlist', // 'single' | 'playlist'
+  rotationMode: 'fair-deck', // 'fair-deck' (least-recently-shown deck) | 'round-robin' (persistent sequential)
+  autoPaceInWindow: false,   // Optional: auto-adjust sleep inside booking windows to show all plugins in one window
   activePluginId: 'voxel-forest-weather',
   activePlaylistId: 'standard',
   fallbackPlaylistId: 'standard',

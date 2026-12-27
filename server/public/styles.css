@@ -3170,3 +3170,86 @@ html[data-theme="dark"] .lt-desc { color: #cbc9c1; }
   color: #92400e;
   border-color: #d97706;
 }
+
+/* ============================================================================
+   Fair-Deck Rotation Panel (Guaranteed Equal Plugin Coverage)
+   ============================================================================ */
+.fair-deck-box {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(128, 128, 128, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.fd-title {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.fd-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.fd-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.22);
+  overflow: hidden;
+}
+.fd-bar-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.fd-next {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.fd-controls {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.fd-controls select {
+  padding: 5px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--ink);
+}
+.fd-pace-row {
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  padding: 4px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.plugin-pill.unseen {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #d97706;
+}
+.plugin-pill.next-deck {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.plugin-pill.seen-count {
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--muted);
+}
+html[data-theme="dark"] .plugin-pill.unseen { background: #78350f; color: #fde68a; border-color: #b45309; }
+html[data-theme="dark"] .plugin-pill.next-deck { background: #1e3a8a; color: #bfdbfe; }
+html[data-theme="dark"] .plugin-pill.seen-count { background: #2c2c27; color: #a1a099; }

@@ -366,8 +366,53 @@ async function moveInPlaylist(pluginId, delta) {
   await refreshAll(false);
 }
 
+function renderFairDeckPanel() {
+  const rot = currentStatus?.rotation;
+  const sum = rot?.activeSummary;
+  const box = document.getElementById('fairDeckBox');
+  if (!box || !sum) return;
+
+  const titleEl = document.getElementById('fdTitle');
+  const badgeEl = document.getElementById('fdBadge');
+  const fillEl = document.getElementById('fdBarFill');
+  const nextEl = document.getElementById('fdNext');
+  const selMode = document.getElementById('selRotationMode');
+  const chkPace = document.getElementById('chkAutoPace');
+  const lblPace = document.getElementById('lblAutoPace');
+
+  const modeLabel = sum.mode === 'round-robin' ? 'Sekventiel' : 'Fair Deck';
+  if (titleEl) titleEl.textContent = `${modeLabel} · Cyklus ${sum.cycle} (${sum.fairnessPct}% fair)`;
+  if (badgeEl) badgeEl.textContent = `${sum.seenCount}/${sum.total} set`;
+  if (fillEl) fillEl.style.width = `${sum.coveragePct}%`;
+
+  if (nextEl) {
+    if (sum.nextQueue && sum.nextQueue.length > 0) {
+      const names = sum.nextQueue.slice(0, 3).map((id) => {
+        const p = pluginsList.find((x) => x.id === id);
+        return p ? p.manifest.name : id;
+      });
+      const unseenNote = sum.unseenEverIds?.length
+        ? ` · ${sum.unseenEverIds.length} ikke vist endnu`
+        : '';
+      nextEl.textContent = `Næste i kø: ${names.join(' → ')}${unseenNote}`;
+    } else {
+      nextEl.textContent = 'Tilføj plugins for at starte rotation.';
+    }
+  }
+  if (selMode) selMode.value = rot.mode || 'fair-deck';
+  if (chkPace) chkPace.checked = Boolean(rot.autoPaceInWindow);
+  if (lblPace) {
+    if (sum.autoPaceInWindow && sum.pacedSleepSeconds) {
+      lblPace.textContent = `Auto-tilpas aktiv: ${formatSleepLabel(sum.pacedSleepSeconds)} pr. plugin i vinduet`;
+    } else {
+      lblPace.textContent = 'Auto-tilpas tempo så hele playlisten ses i hvert booking-vindue (bevarer 1t batteri når fra)';
+    }
+  }
+}
+
 function renderPluginList() {
   renderPlaylistDropdown();
+  renderFairDeckPanel();
 
   const container = document.getElementById('pluginList');
   const emptyBox = document.getElementById('emptyPlaylistNotice');
@@ -441,12 +486,23 @@ function renderPluginList() {
     };
     const modePillTxt = shortProfileMap[adProfile] || `auto · ${p.effective.mode}`;
 
+    const rotItems = currentStatus?.rotation?.activeSummary?.items || [];
+    const rotInfo = inPlaylist ? rotItems.find((x) => x.id === p.id) : null;
+    const rotBadge = rotInfo
+      ? rotInfo.count === 0
+        ? `<span class="plugin-pill unseen">IKKE VIST</span>`
+        : rotInfo.isNext && !p.isActive
+          ? `<span class="plugin-pill next-deck">NÆSTE I KØ</span>`
+          : `<span class="plugin-pill seen-count">SET ${rotInfo.count}×</span>`
+      : '';
+
     div.innerHTML = `
       <div class="plugin-main">
         <div class="plugin-top">
           <span class="plugin-name">${inPlaylist ? `#${plIndex + 1} ` : ''}${escHtml(p.manifest.name)}</span>
           <div class="plugin-badges">
             ${statusBadge}
+            ${rotBadge}
             <span class="plugin-pill">${modePillTxt}</span>
           </div>
         </div>
@@ -1312,6 +1368,37 @@ document.getElementById('btnDuplicatePl').addEventListener('click', async () => 
     const res = await api('POST', `/api/playlists/${encodeURIComponent(activePl.id)}/duplicate`, {});
     await refreshAll(false);
     toast(`Kopierede "${activePl.name}" til "${res.playlist.name}"`);
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
+});
+
+document.getElementById('selRotationMode').addEventListener('change', async (e) => {
+  try {
+    await api('POST', '/api/rotation', { scope: 'global', rotationMode: e.target.value });
+    await refreshAll(false);
+    toast(e.target.value === 'fair-deck' ? 'Smart Fair Deck aktiveret (alle vises lige meget)' : 'Sekventiel rotation aktiveret (husker plads)');
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
+});
+
+document.getElementById('chkAutoPace').addEventListener('change', async (e) => {
+  try {
+    await api('POST', '/api/rotation', { scope: 'global', autoPaceInWindow: e.target.checked });
+    await refreshAll(false);
+    toast(e.target.checked ? 'Auto-tilpasning til booking-vindue slået TIL' : 'Auto-tilpasning slået FRA (bruger normal batteri-profil)');
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
+});
+
+document.getElementById('btnResetCycle').addEventListener('click', async () => {
+  const activePl = getActivePlaylistObj();
+  try {
+    await api('POST', '/api/rotation/reset', { playlistId: activePl.id });
+    await refreshAll(false);
+    toast(`Ny Fair-Deck runde startet for "${activePl.name}"`);
   } catch (err) {
     toast(`Fejl: ${err.message}`);
   }
