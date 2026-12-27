@@ -1365,13 +1365,31 @@ app.get('/api/timeline', checkAuth, (req, res) => {
 
 app.get('/api/inspiration', checkAuth, async (req, res) => {
   try {
-    if (!inspiration.isCacheFresh() && req.query.noFetch !== '1') {
-      await inspiration.refresh({ recipePages: 3, pluginPages: 3, appendMore: false });
-    }
     const type = String(req.query.type || 'all').toLowerCase();
     const q = String(req.query.q || '');
     const onlyScreen = req.query.onlyScreen === '1';
-    res.json(inspiration.query({ type, q, onlyScreen }));
+    const sort = req.query.sort === 'oldest' ? 'oldest' : 'newest';
+
+    // Always serve cached items immediately for zero-wait Live Tiles, while refreshing
+    // stale cache or auto-expanding older pages silently in the background!
+    const needInitial = !inspiration.cache.items.length && req.query.noFetch !== '1';
+    if (needInitial) {
+      await inspiration.refresh({ recipePages: 3, pluginPages: 3, appendMore: false });
+    } else if (req.query.noFetch !== '1') {
+      if (!inspiration.isCacheFresh() && !inspiration.isRefreshing) {
+        inspiration.refresh({ recipePages: 3, pluginPages: 3, appendMore: false }).catch(() => {});
+      } else if (
+        req.query.autoMore === '1' &&
+        !inspiration.isRefreshing &&
+        (!inspiration.cache.recipesDone || !inspiration.cache.pluginsDone) &&
+        Date.now() - (inspiration.lastAutoExpandAt || 0) > 8000
+      ) {
+        inspiration.lastAutoExpandAt = Date.now();
+        inspiration.syncFullCatalog().catch(() => {});
+      }
+    }
+
+    res.json(inspiration.query({ type, q, onlyScreen, sort }));
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -1383,7 +1401,13 @@ app.post('/api/inspiration/refresh', checkAuth, async (req, res) => {
     const recipePages = Math.max(1, Math.min(6, Number(req.body?.recipePages || (appendMore ? 2 : 3))));
     const pluginPages = Math.max(1, Math.min(6, Number(req.body?.pluginPages || (appendMore ? 2 : 3))));
     const result = await inspiration.refresh({ recipePages, pluginPages, appendMore });
-    res.json({ ...result, ...inspiration.query({ type: String(req.body?.type || 'all') }) });
+    res.json({
+      ...result,
+      ...inspiration.query({
+        type: String(req.body?.type || 'all'),
+        sort: req.body?.sort === 'oldest' ? 'oldest' : 'newest',
+      }),
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -2619,6 +2643,7 @@ app.post('/api/usb/provision', checkAuth, async (req, res) => {
 // ============================================================================
 
 let schedulerTimer = null;
+let inspirationTimer = null;
 let preRenderInFlight = false;
 
 async function preRenderActiveIfNeeded() {
@@ -2686,11 +2711,28 @@ const server = app.listen(PORT, HOST, async () => {
       console.error('[SCHEDULER] Pre-render pass failed:', err.message);
     });
   }, 10000);
+
+  // Auto-refresh TRMNL Inspiration Live Tiles every 10 minutes (non-blocking, preserves older pages)
+  inspirationTimer = setInterval(() => {
+    inspiration.refresh({ recipePages: 2, pluginPages: 2, appendMore: false }).catch((err) => {
+      console.error('[INSPIRATION] 10-min auto-refresh failed:', err.message);
+    });
+  }, 10 * 60 * 1000);
+
+  // Politely finish indexing the entire public TRMNL catalog in the background once
+  if (!inspiration.cache.recipesDone || !inspiration.cache.pluginsDone) {
+    setTimeout(() => {
+      inspiration.syncFullCatalog().catch((err) => {
+        console.warn('[INSPIRATION] Background catalog crawl stopped:', err.message);
+      });
+    }, 3000);
+  }
 });
 
 async function shutdown() {
   console.log('\n[INKDECK] Shutting down...');
   clearInterval(schedulerTimer);
+  clearInterval(inspirationTimer);
   await plugins.stopWatcher();
   await renderer.close();
   server.close(() => process.exit(0));

@@ -14,7 +14,7 @@
       </button>
       <span class="dot"></span>
       <h1>InkDeck <span>Inspiration</span></h1>
-      <span class="badge">Pinterest-væg</span>
+      <span class="badge">Live Tiles</span>
     </div>
     <div class="topbar-meta mono" id="inspMeta">Indlæser...</div>
   </header>
@@ -22,22 +22,21 @@
   <main class="subpage-wrap">
     <section class="page-hero">
       <div>
-        <h2>Inspiration til nye plugins</h2>
+        <h2>Live Inspiration-fliser</h2>
         <p class="hero-sub">
-          Hentet fra offentlige TRMNL <strong>recipes</strong> og <strong>plugins</strong>.
-          Pin dine favoritter og kopiér en klar <strong>AI-agent prompt</strong> for at bygge din egen forbedrede
-          HTML/CSS/JS-udgave i InkDeck.
+          <strong>6 store lodrette live tiles</strong> der automatisk bladrer mellem nye og gamle TRMNL
+          <strong>recipes</strong> &amp; <strong>plugins</strong>. Nye sider hentes automatisk i baggrunden — hold musen over en flise for at pause.
         </p>
       </div>
       <div class="hero-actions">
-        <button type="button" id="btnRefreshFeed" class="btn primary">Hent nyeste</button>
-        <button type="button" id="btnLoadMore" class="btn">Hent flere sider</button>
+        <span id="liveStatusPill" class="live-status-pill">● Live · Auto-sync</span>
+        <button type="button" id="btnToggleAutoPlay" class="btn small">⏸ Pause</button>
       </div>
     </section>
 
     <div id="inspNotice" class="insp-notice" hidden></div>
 
-    <section class="gallery-toolbar card">
+    <section class="gallery-toolbar card insp-toolbar">
       <input type="search" id="inpSearch" class="toolbar-search" placeholder="Søg titel, beskrivelse eller skaber..." />
       <div class="filter-pills" id="typePills">
         <button type="button" class="pill-btn active" data-type="all">Alle</button>
@@ -45,13 +44,17 @@
         <button type="button" class="pill-btn" data-type="plugin">Plugins</button>
         <button type="button" class="pill-btn" data-type="pinned">Pinned ★</button>
       </div>
+      <div class="filter-pills" id="sortPills" aria-label="Sortering">
+        <button type="button" class="pill-btn active" data-sort="newest">Nyeste</button>
+        <button type="button" class="pill-btn" data-sort="oldest">Gamle</button>
+      </div>
       <label class="toggle dark-toggle">
         <input type="checkbox" id="chkOnlyScreen" />
         <span>Kun med skærmbilleder</span>
       </label>
     </section>
 
-    <section id="pinBoard" class="pin-masonry">
+    <section id="pinBoard" class="live-tiles-grid" aria-label="6 lodrette live inspiration-fliser">
       <div class="empty-box">Henter inspiration fra trmnl.com...</div>
     </section>
   </main>

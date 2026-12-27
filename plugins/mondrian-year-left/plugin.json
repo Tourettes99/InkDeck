@@ -1,0 +1,93 @@
+{
+  "id": "mondrian-year-left",
+  "name": "Mondrian Year — Days Left",
+  "description": "Piet Mondrian De Stijl generative grid art fused with a sharp year-left countdown, 365-day matrix, quarter milestones, and focus mantra. 100% local.",
+  "version": "1.0.0",
+  "author": "InkDeck 2.0",
+  "entry": "index.html",
+  "mode": "2bit",
+  "dither": "quantize",
+  "contrast": 1.06,
+  "gamma": 1,
+  "threshold": 148,
+  "sharpen": false,
+  "darkGrayLut": false,
+  "crispText": true,
+  "waitForReady": true,
+  "timeoutMs": 10000,
+  "refreshSeconds": 3600,
+  "antiBurnIn": {
+    "maxFastRefreshes": 4,
+    "refreshMode": "full"
+  },
+  "configSchema": {
+    "focusPhrase": {
+      "type": "text",
+      "label": "Focus Mantra",
+      "placeholder": "Focus on what matters",
+      "help": "Short reminder displayed in the Mondrian focus plaque."
+    },
+    "language": {
+      "type": "select",
+      "label": "Labels Language",
+      "options": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "da",
+          "label": "Dansk"
+        }
+      ],
+      "help": "Language for headings, labels, and month abbreviations."
+    },
+    "textureStyle": {
+      "type": "select",
+      "label": "Mondrian Block Texture",
+      "options": [
+        {
+          "value": "classic",
+          "label": "Classic 4-Gray Matte"
+        },
+        {
+          "value": "lithograph",
+          "label": "Lithograph Hatch & Dots"
+        },
+        {
+          "value": "minimal",
+          "label": "Minimal Gallery White"
+        }
+      ],
+      "help": "Translates Mondrian's red, blue & yellow blocks to e-paper tones and print patterns."
+    },
+    "timezone": {
+      "type": "text",
+      "label": "Timezone",
+      "placeholder": "Europe/Copenhagen",
+      "help": "IANA timezone used to compute exact day-of-year and days remaining."
+    },
+    "seed": {
+      "type": "text",
+      "label": "Optional Art Seed",
+      "placeholder": "Leave empty for daily rotation",
+      "help": "Set a custom seed to lock a favorite Mondrian composition."
+    }
+  },
+  "defaultConfig": {
+    "focusPhrase": "Focus on what matters",
+    "language": "en",
+    "textureStyle": "lithograph",
+    "timezone": "Europe/Copenhagen",
+    "seed": ""
+  },
+  "tags": [
+    "2bit",
+    "art",
+    "mondrian",
+    "calendar",
+    "focus",
+    "generative",
+    "local"
+  ]
+}

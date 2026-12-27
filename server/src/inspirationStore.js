@@ -4,7 +4,7 @@ import { DATA_DIR, getActiveDataDir } from './config.js';
 
 const CACHE_FILE = path.join(DATA_DIR, 'inspiration-cache.json');
 const getPinsFile = () => path.join(getActiveDataDir(), 'inspiration-pins.json');
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const UA = 'Mozilla/5.0 InkDeck-Local-Inspiration/1.0';
 
 function decodeHtml(str) {
@@ -122,12 +122,18 @@ async function fetchText(url, timeoutMs = 12000) {
   }
 }
 
+const MAX_RECIPES_PAGES = 160;
+const MAX_PLUGINS_PAGES = 60;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export class InspirationStore {
   constructor() {
     this.cache = {
       fetchedAt: null,
       recipesPagesFetched: 0,
       pluginsPagesFetched: 0,
+      recipesDone: false,
+      pluginsDone: false,
       items: [],
       notes: {
         recipesSource: 'https://trmnl.com/recipes',
@@ -136,6 +142,8 @@ export class InspirationStore {
       },
       errors: [],
     };
+    this.isRefreshing = false;
+    this.lastAutoExpandAt = 0;
     this.pins = {}; // id -> saved item snapshot + pinnedAt
     this.load();
   }
@@ -182,87 +190,171 @@ export class InspirationStore {
   }
 
   async refresh({ recipePages = 3, pluginPages = 3, appendMore = false } = {}) {
-    const startRec = appendMore ? Math.max(1, this.cache.recipesPagesFetched + 1) : 1;
-    const endRec = appendMore ? startRec + recipePages - 1 : recipePages;
-    const startPlu = appendMore ? Math.max(1, this.cache.pluginsPagesFetched + 1) : 1;
-    const endPlu = appendMore ? startPlu + pluginPages - 1 : pluginPages;
+    if (this.isRefreshing) {
+      return {
+        ok: true,
+        busy: true,
+        count: this.cache.items.length,
+        pluginsCount: this.cache.items.filter((i) => i.type === 'plugin').length,
+        recipesCount: this.cache.items.filter((i) => i.type === 'recipe').length,
+        fetchedAt: this.cache.fetchedAt,
+        errors: [],
+      };
+    }
+    this.isRefreshing = true;
+    try {
+      const startRec = appendMore ? Math.max(1, this.cache.recipesPagesFetched + 1) : 1;
+      const endRec = appendMore ? startRec + recipePages - 1 : recipePages;
+      const startPlu = appendMore ? Math.max(1, this.cache.pluginsPagesFetched + 1) : 1;
+      const endPlu = appendMore ? startPlu + pluginPages - 1 : pluginPages;
 
-    const map = new Map();
-    if (appendMore) {
+      const map = new Map();
+      // Always preserve previously discovered pages so 10-min background refreshes keep older pages intact!
       for (const it of this.cache.items) map.set(it.id, it);
-    }
-    const errors = [];
-    let recCountPages = appendMore ? this.cache.recipesPagesFetched : 0;
-    let pluCountPages = appendMore ? this.cache.pluginsPagesFetched : 0;
+      const errors = [];
+      let recCountPages = appendMore ? this.cache.recipesPagesFetched : 0;
+      let pluCountPages = appendMore ? this.cache.pluginsPagesFetched : 0;
+      let seqRec = appendMore
+        ? Math.max(0, ...this.cache.items.filter((i) => i.type === 'recipe').map((i) => Number(i.orderIdx || 0))) + 1
+        : 0;
+      let seqPlu = appendMore
+        ? Math.max(0, ...this.cache.items.filter((i) => i.type === 'plugin').map((i) => Number(i.orderIdx || 0))) + 1
+        : 0;
 
-    // Fetch public TRMNL Recipes
-    for (let p = startRec; p <= endRec; p++) {
-      try {
-        const url = p === 1 ? 'https://trmnl.com/recipes' : `https://trmnl.com/recipes?page=${p}`;
-        const html = await fetchText(url);
-        const parsed = parseRecipesHtml(html, p);
-        if (parsed.length === 0) break;
-        for (const it of parsed) {
-          if (!map.has(it.id)) map.set(it.id, it);
+      // Helper: rebuild sorted interleaved list from map & persist cleanly
+      const flushMap = (recDoneFlag = null, pluDoneFlag = null) => {
+        const pluginsList = [...map.values()].filter((i) => i.type === 'plugin');
+        const recipesList = [...map.values()].filter((i) => i.type === 'recipe');
+        const sortAsc = (a, b) =>
+          (Number(a.pageNum || 1) - Number(b.pageNum || 1)) ||
+          (Number(a.orderIdx || 0) - Number(b.orderIdx || 0));
+        pluginsList.sort(sortAsc);
+        recipesList.sort(sortAsc);
+
+        const interleaved = [];
+        const maxLen = Math.max(pluginsList.length, recipesList.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (i < recipesList.length) interleaved.push(recipesList[i]);
+          if (i < pluginsList.length) interleaved.push(pluginsList[i]);
         }
-        recCountPages = Math.max(recCountPages, p);
-      } catch (err) {
-        errors.push(`recipes page ${p}: ${err.message}`);
+        if (interleaved.length > 0) {
+          this.cache.items = interleaved;
+          this.cache.fetchedAt = new Date().toISOString();
+          this.cache.recipesPagesFetched = Math.max(Number(this.cache.recipesPagesFetched || 0), recCountPages);
+          this.cache.pluginsPagesFetched = Math.max(Number(this.cache.pluginsPagesFetched || 0), pluCountPages);
+        }
+        if (recDoneFlag !== null) this.cache.recipesDone = recDoneFlag;
+        if (pluDoneFlag !== null) this.cache.pluginsDone = pluDoneFlag;
+        this.cache.errors = errors;
+        this.saveCache();
+        return { pluginsList, recipesList };
+      };
+
+      // Fetch public TRMNL Recipes
+      for (let p = startRec; p <= Math.min(endRec, MAX_RECIPES_PAGES); p++) {
+        if (appendMore && this.cache.recipesDone) break;
+        try {
+          const url = p === 1 ? 'https://trmnl.com/recipes' : `https://trmnl.com/recipes?page=${p}`;
+          const html = await fetchText(url);
+          const parsed = parseRecipesHtml(html, p);
+          if (parsed.length === 0) {
+            if (appendMore) this.cache.recipesDone = true;
+            break;
+          }
+          let added = 0;
+          for (const it of parsed) {
+            if (!map.has(it.id)) {
+              map.set(it.id, { ...it, orderIdx: seqRec++ });
+              added++;
+            }
+          }
+          recCountPages = Math.max(recCountPages, p);
+          const hasNextLink = new RegExp(`[?&]page=${p + 1}(?:\\D|$)`).test(html);
+          if (appendMore && (added === 0 || !hasNextLink || p >= MAX_RECIPES_PAGES)) {
+            this.cache.recipesDone = true;
+            break;
+          }
+          if (appendMore && p % 3 === 0) flushMap();
+          if (p < endRec) await sleep(350);
+        } catch (err) {
+          errors.push(`recipes page ${p}: ${err.message}`);
+          break;
+        }
+      }
+
+      // Fetch public TRMNL Plugins catalog (/integrations — since /plugins redirects to /login)
+      for (let p = startPlu; p <= Math.min(endPlu, MAX_PLUGINS_PAGES); p++) {
+        if (appendMore && this.cache.pluginsDone) break;
+        try {
+          const url = p === 1 ? 'https://trmnl.com/integrations' : `https://trmnl.com/integrations?page=${p}`;
+          const html = await fetchText(url);
+          const parsed = parseIntegrationsHtml(html, p);
+          if (parsed.length === 0) {
+            if (appendMore) this.cache.pluginsDone = true;
+            break;
+          }
+          let added = 0;
+          for (const it of parsed) {
+            if (!map.has(it.id)) {
+              map.set(it.id, { ...it, orderIdx: seqPlu++ });
+              added++;
+            }
+          }
+          pluCountPages = Math.max(pluCountPages, p);
+          const hasNextLink = new RegExp(`[?&]page=${p + 1}(?:\\D|$)`).test(html);
+          if (appendMore && (added === 0 || !hasNextLink || p >= MAX_PLUGINS_PAGES)) {
+            this.cache.pluginsDone = true;
+            break;
+          }
+          if (appendMore && p % 3 === 0) flushMap();
+          if (p < endPlu) await sleep(350);
+        } catch (err) {
+          errors.push(`plugins page ${p}: ${err.message}`);
+          break;
+        }
+      }
+
+      const { pluginsList, recipesList } = flushMap();
+
+      return {
+        ok: true,
+        count: this.cache.items.length,
+        pluginsCount: pluginsList.length,
+        recipesCount: recipesList.length,
+        recipesDone: Boolean(this.cache.recipesDone),
+        pluginsDone: Boolean(this.cache.pluginsDone),
+        fetchedAt: this.cache.fetchedAt,
+        errors,
+      };
+    } finally {
+      this.isRefreshing = false;
+    }
+  }
+
+  async syncFullCatalog() {
+    while (!this.cache.recipesDone || !this.cache.pluginsDone) {
+      if (this.isRefreshing) {
+        await sleep(2000);
+        continue;
+      }
+      const beforeRec = Number(this.cache.recipesPagesFetched || 0);
+      const beforePlu = Number(this.cache.pluginsPagesFetched || 0);
+      const beforeTotal = this.cache.items.length;
+      const res = await this.refresh({ recipePages: 6, pluginPages: 6, appendMore: true });
+      const progressed =
+        this.cache.items.length > beforeTotal ||
+        Number(this.cache.recipesPagesFetched || 0) > beforeRec ||
+        Number(this.cache.pluginsPagesFetched || 0) > beforePlu;
+      if (res.errors && res.errors.length > 0) {
+        console.warn('[INSPIRATION] Full catalog pause after error:', res.errors.join('; '));
         break;
       }
+      if (!progressed) break;
+      console.log(
+        `[INSPIRATION] Catalog progress: ${this.cache.items.length} items (recipes S${this.cache.recipesPagesFetched}${this.cache.recipesDone ? ' DONE' : ''}, plugins S${this.cache.pluginsPagesFetched}${this.cache.pluginsDone ? ' DONE' : ''})`
+      );
+      await sleep(1200);
     }
-
-    // Fetch public TRMNL Plugins catalog (/integrations — since /plugins redirects to /login)
-    for (let p = startPlu; p <= endPlu; p++) {
-      try {
-        const url = p === 1 ? 'https://trmnl.com/integrations' : `https://trmnl.com/integrations?page=${p}`;
-        const html = await fetchText(url);
-        const parsed = parseIntegrationsHtml(html, p);
-        if (parsed.length === 0) break;
-        for (const it of parsed) {
-          if (!map.has(it.id)) map.set(it.id, it);
-        }
-        pluCountPages = Math.max(pluCountPages, p);
-      } catch (err) {
-        errors.push(`plugins page ${p}: ${err.message}`);
-        break;
-      }
-    }
-
-    // Interleave plugins and recipes naturally for a lively Pinterest masonry flow
-    const pluginsList = [...map.values()].filter((i) => i.type === 'plugin');
-    const recipesList = [...map.values()].filter((i) => i.type === 'recipe');
-    // Prioritize items that actually have full e-paper screen previews first
-    const sortByPreview = (a, b) => Number(Boolean(b.isScreenPreview)) - Number(Boolean(a.isScreenPreview));
-    pluginsList.sort(sortByPreview);
-    recipesList.sort(sortByPreview);
-
-    const interleaved = [];
-    const maxLen = Math.max(pluginsList.length, recipesList.length);
-    for (let i = 0; i < maxLen; i++) {
-      if (i < recipesList.length) interleaved.push(recipesList[i]);
-      if (i < pluginsList.length && i % 2 === 0) interleaved.push(pluginsList[i]);
-      else if (i < pluginsList.length) interleaved.push(pluginsList[i]);
-    }
-
-    // Only overwrite existing items if we actually got data (graceful offline fallback!)
-    if (interleaved.length > 0) {
-      this.cache.items = interleaved;
-      this.cache.fetchedAt = new Date().toISOString();
-      this.cache.recipesPagesFetched = recCountPages;
-      this.cache.pluginsPagesFetched = pluCountPages;
-    }
-    this.cache.errors = errors;
-    this.saveCache();
-
-    return {
-      ok: true,
-      count: this.cache.items.length,
-      pluginsCount: pluginsList.length,
-      recipesCount: recipesList.length,
-      fetchedAt: this.cache.fetchedAt,
-      errors,
-    };
   }
 
   togglePin(itemOrId) {
@@ -300,15 +392,29 @@ export class InspirationStore {
     return Object.values(this.pins).sort((a, b) => Date.parse(b.pinnedAt || 0) - Date.parse(a.pinnedAt || 0));
   }
 
-  query({ type = 'all', q = '', onlyScreen = false } = {}) {
+  query({ type = 'all', q = '', onlyScreen = false, sort = 'newest' } = {}) {
     const pinIds = new Set(Object.keys(this.pins));
+    const sortMode = sort === 'oldest' ? 'oldest' : 'newest';
     let list;
     if (type === 'pinned') {
       list = this.getPinned().map((it) => ({ ...it, pinned: true }));
+      if (sortMode === 'oldest') list.reverse();
     } else {
-      list = this.cache.items.map((it) => ({ ...it, pinned: pinIds.has(it.id) }));
+      list = this.cache.items.map((it, idx) => ({ ...it, _idx: idx, pinned: pinIds.has(it.id) }));
       if (type === 'plugin' || type === 'recipe') {
         list = list.filter((it) => it.type === type);
+      }
+      // Sort by true TRMNL catalog page order: page 1 = newest, higher pageNum = older
+      if (sortMode === 'oldest') {
+        list.sort((a, b) =>
+          (Number(b.pageNum || 1) - Number(a.pageNum || 1)) ||
+          (Number(b.orderIdx ?? b._idx) - Number(a.orderIdx ?? a._idx))
+        );
+      } else {
+        list.sort((a, b) =>
+          (Number(a.pageNum || 1) - Number(b.pageNum || 1)) ||
+          (Number(a.orderIdx ?? a._idx) - Number(b.orderIdx ?? b._idx))
+        );
       }
     }
     if (onlyScreen) {
@@ -323,11 +429,18 @@ export class InspirationStore {
 
     const allPlugins = this.cache.items.filter((i) => i.type === 'plugin').length;
     const allRecipes = this.cache.items.filter((i) => i.type === 'recipe').length;
+    const maxRecPage = Math.max(0, ...this.cache.items.filter((i) => i.type === 'recipe').map((i) => Number(i.pageNum || 1)));
+    const maxPluPage = Math.max(0, ...this.cache.items.filter((i) => i.type === 'plugin').map((i) => Number(i.pageNum || 1)));
     return {
       ok: true,
+      sort: sortMode,
+      isRefreshing: Boolean(this.isRefreshing),
+      recipesDone: Boolean(this.cache.recipesDone),
+      pluginsDone: Boolean(this.cache.pluginsDone),
+      catalogComplete: Boolean(this.cache.recipesDone && this.cache.pluginsDone),
       fetchedAt: this.cache.fetchedAt,
-      recipesPagesFetched: this.cache.recipesPagesFetched,
-      pluginsPagesFetched: this.cache.pluginsPagesFetched,
+      recipesPagesFetched: this.cache.recipesPagesFetched || maxRecPage,
+      pluginsPagesFetched: this.cache.pluginsPagesFetched || maxPluPage,
       notes: this.cache.notes,
       errors: this.cache.errors || [],
       counts: {

@@ -4,7 +4,7 @@
 
 Build any screen with HTML, CSS, JavaScript, SVG, Three.js, WebGL shaders, or native C++17 generators. Your PC renders each plugin in headless Chromium, automatically selects the optimal 1-bit or 2-bit perceptual e-paper pipeline in native C++17, packs a lossless CRC32-verified `.inkd` framebuffer, and serves it over Wi-Fi. The TRMNL OG wakes on schedule (or on button press), fetches only changed frames, streams pixels directly to the UC8179 display controller, shuts down the high-voltage charge pump, and returns to deep sleep.
 
-Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 14 bundled plugins on Windows **without flashing any hardware first**.
+Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck Studio and all 15 bundled plugins on Windows **without flashing any hardware first**.
 
 ![Voxel Forest Weather rendered as a four-tone e-paper woodland landscape](docs/voxel-forest-weather.png)
 
@@ -27,7 +27,7 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
   - [Native C++17 Content-Adaptive E-Paper Vision Engine](#native-c17-content-adaptive-e-paper-vision-engine)
   - [Custom TRMNL OG Firmware (v1.1.1)](#custom-trmnl-og-firmware-v111)
   - [Phone QR Companion Apps](#phone-qr-companion-apps)
-- [All 14 Bundled Plugins](#all-14-bundled-plugins)
+- [All 15 Bundled Plugins](#all-15-bundled-plugins)
 - [Quick Start (Windows)](#quick-start-windows)
   - [1. Install & Build Native Engines](#1-install--build-native-engines)
   - [2. Run Locally (Loopback)](#2-run-locally-loopback)
@@ -246,7 +246,7 @@ Open these mobile-friendly web pages directly on the same server (in LAN mode), 
 
 ---
 
-## All 14 Bundled Plugins
+## All 15 Bundled Plugins
 
 | Plugin ID | Name | Nominal Mode | Refresh | `data.js` | Native C++17 | Description |
 | --- | --- | :---: | :---: | :---: | :---: | :--- |
@@ -261,6 +261,7 @@ Open these mobile-friendly web pages directly on the same server (in LAN mode), 
 | `favrskov-news` | Din Avis Favrskov | 1-bit | 3600 s | Yes | — | Three latest headlines from [Din Avis Favrskov](https://dinavis.dk/favrskov/) in a 45° diagonal 3-strip layout (headlines remain in Danish). |
 | `ferro-cymatic-gallery` | Ferro-Cymatic Gallery | 2-bit | 3600 s | Yes | `ferro_gen.exe` | Five families of experimental procedural art (waves, magnetic fields, fractures) in a slim glass bezel. |
 | `fox-manga-chronicles` | Fox Manga Chronicles | 1-bit | 3600 s | Yes | `manga_gen.exe` | 100% offline 10-chapter daily medieval manga strip with GLSL screentones; auto-generates new campaigns forever. |
+| `mondrian-year-left` | Mondrian Year — Days Left | 2-bit | 3600 s | Yes | — | Piet Mondrian De Stijl generative grid art fused with days-left countdown, 365-day matrix, quarter milestones & focus mantra (100% local). |
 | `morning-phrases` | Good Morning 3000 | 1-bit | 600 s | Yes | — | Plays through 3,000 English morning greetings (1 greeting/day) with a countdown until the next morning (Copenhagen time). |
 | `op-stripe-gallery` | Op-Stripe Vector Gallery | 2-bit | 3600 s | Yes | `stripe_gen.exe` | Five series of bold optical vector stripes with 12 randomized 2D SVG fill textures. |
 | `voxel-forest-weather` | Voxel Forest Weather | 1-bit* | 300 s | Yes | — | Live Three.js 3D voxel woodland reacting to real-time Open-Meteo weather and day/night lighting. |
@@ -490,7 +491,7 @@ InkDeck/
 │   ├── native/                # adaptive_epaper.cpp + build.bat → adaptive_epaper.exe
 │   ├── public/                # Studio UI + mobile pages (done.html, intake.html, cards.html, cards-live.html)
 │   └── src/                   # Express API, scheduler, powerEstimator, stores, pluginManager, renderer
-├── plugins/                   # 14 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
+├── plugins/                   # 15 standalone webapps (HTML/CSS/JS + optional data.js & native/*.cpp)
 ├── scripts/                   # Start, build-native, flash, autostart, Three.js setup, city builder, compare-frames
 ├── docs/                      # Detailed guides (setup.md, engine.md, firmware.md) + reference screenshots
 ├── data/                      # Ignored local runtime state, frames, caches, photos, logs & card fields
