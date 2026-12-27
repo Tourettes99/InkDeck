@@ -52,9 +52,34 @@ static bool handleCommandLine(const String& line, DeviceConfig& cfg,
   }
 
   if (strcmp(cmd, "config") == 0) {
+    // Validate everything before touching cfg so a bad request cannot partially apply.
+    if (!req["panelVariant"].isNull()) {
+      int pv = req["panelVariant"].is<int>() ? req["panelVariant"].as<int>() : -1;
+      if (pv < 0 || pv > 2) {
+        Serial.println("{\"ok\":false,\"error\":\"invalid_panel\"}");
+        return false;
+      }
+    }
+    if (!req["flip180"].isNull() && !req["flip180"].is<bool>()) {
+      Serial.println("{\"ok\":false,\"error\":\"invalid_flip180\"}");
+      return false;
+    }
+    if (!req["ssid"].isNull() && (!req["ssid"].is<const char*>() || strlen(req["ssid"] | "") == 0)) {
+      Serial.println("{\"ok\":false,\"error\":\"invalid_ssid\"}");
+      return false;
+    }
+    if (!req["server"].isNull()) {
+      const char* srv = req["server"] | "";
+      String normalized = storageNormalizeServerUrl(String(srv));
+      if (!req["server"].is<const char*>() || normalized.length() <= 7) {
+        Serial.println("{\"ok\":false,\"error\":\"invalid_server\"}");
+        return false;
+      }
+    }
+
     if (req["ssid"].is<const char*>())         cfg.wifiSsid     = req["ssid"].as<const char*>();
     if (req["pass"].is<const char*>())         cfg.wifiPass     = req["pass"].as<const char*>();
-    if (req["server"].is<const char*>())       cfg.serverUrl    = req["server"].as<const char*>();
+    if (req["server"].is<const char*>())       cfg.serverUrl    = storageNormalizeServerUrl(String(req["server"].as<const char*>()));
     if (req["token"].is<const char*>())        cfg.deviceToken  = req["token"].as<const char*>();
     if (req["name"].is<const char*>())         cfg.deviceName   = req["name"].as<const char*>();
     if (req["flip180"].is<bool>())             cfg.flip180      = req["flip180"].as<bool>();
@@ -67,6 +92,24 @@ static bool handleCommandLine(const String& line, DeviceConfig& cfg,
     Serial.println("{\"ok\":true,\"event\":\"config_saved\"}");
     Serial.flush();
     return true;
+  }
+
+  if (strcmp(cmd, "identify") == 0) {
+    // Show a physical ID card on the e-paper so a device can be matched to its
+    // serial/portal entry without opening the web UI.
+    Serial.println("{\"ok\":true,\"event\":\"identify_started\"}");
+    Serial.flush();
+    char l1[96], l2[96], ft[96];
+    snprintf(l1, sizeof(l1), "Device ID: %s", deviceId.c_str());
+    snprintf(l2, sizeof(l2), "Server: %s", cfg.serverUrl.c_str());
+    snprintf(ft, sizeof(ft), "v%s | Battery %d%% (%dmV) | %s", INKDECK_VERSION,
+             batteryPct, batteryMv, cfg.flip180 ? "Rotated 180" : "Normal");
+    displayShowStatusScreen("InkDeck Identify", l1, l2, "", ft,
+                            cfg.panelVariant, cfg.flip180);
+    g_rtc.lastFrameHash[0] = '\0';
+    Serial.println("{\"ok\":true,\"event\":\"identify_done\"}");
+    Serial.flush();
+    return false;
   }
 
   if (strcmp(cmd, "clean") == 0) {

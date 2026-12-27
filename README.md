@@ -25,7 +25,7 @@ Zero TRMNL cloud accounts. Zero TRMNL software dependencies. You can run InkDeck
   - [Multi-Playlist System & Conflict-Free Booking Engine](#multi-playlist-system--conflict-free-booking-engine)
   - [Power Profiles & 7-Day Battery Estimator](#power-profiles--7-day-battery-estimator)
   - [Native C++17 Content-Adaptive E-Paper Vision Engine](#native-c17-content-adaptive-e-paper-vision-engine)
-  - [Custom TRMNL OG Firmware (v1.1.0)](#custom-trmnl-og-firmware-v110)
+  - [Custom TRMNL OG Firmware (v1.1.1)](#custom-trmnl-og-firmware-v111)
   - [Phone QR Companion Apps](#phone-qr-companion-apps)
 - [All 14 Bundled Plugins](#all-14-bundled-plugins)
 - [Quick Start (Windows)](#quick-start-windows)
@@ -63,7 +63,7 @@ flowchart LR
         API --- F
     end
 
-    subgraph HW["TRMNL OG (ESP32-C3 + Firmware v1.1.0)"]
+    subgraph HW["TRMNL OG (ESP32-C3 + Firmware v1.1.1)"]
         W["Wi-Fi Wake\n(Timer or GPIO 2 Button)"] --> D["HTTP Sync\n/api/device/next"]
         D --> V["Verify Header + CRC32\nSkip if SHA-256 unchanged"]
         V --> R["Radio OFF → Stream 2 Bitplanes\n(100-byte stack row buffer)"]
@@ -76,7 +76,7 @@ flowchart LR
 
 **Version numbers to keep straight:**
 - **PC Sync Server & Studio:** `2.0.0` (`server/package.json`)
-- **TRMNL OG Firmware:** `1.1.0` (`firmware/platformio.ini`, `INKDECK_VERSION`)
+- **TRMNL OG Firmware:** `1.1.1` (`firmware/platformio.ini`, `INKDECK_VERSION`)
 
 ---
 
@@ -192,7 +192,7 @@ See [docs/engine.md](docs/engine.md) for the complete mathematical breakdown.
 
 ---
 
-### Custom TRMNL OG Firmware (v1.1.0)
+### Custom TRMNL OG Firmware (v1.1.1)
 
 Built with **PlatformIO Core**, **Espressif32 6.10.0**, **Arduino**, **ArduinoJson 7.3.1**, and a pinned **`bb_epaper`** revision targeting `esp32-c3-devkitc-02` at 80 MHz CPU / 40 MHz QIO flash / `min_spiffs.csv`.
 
@@ -228,7 +228,7 @@ Built with **PlatformIO Core**, **Espressif32 6.10.0**, **Arduino**, **ArduinoJs
 | **Hold (2 to < 6.5 s)** | Send `clean` — run black→white anti-burn-in clearing flush + fresh image |
 | **Hold (≥ 6.5 s / ~7 s)** | Reopen the local Wi-Fi & server setup portal (`InkDeck-Setup-XXXX`) |
 
-> **Firmware compatibility note:** Use the supplied **1.1.0** firmware. Legacy `1.0.0` firmware clients are capped at 1-day sleep and hit an older compatibility branch where `mode` is set without `forceMode` (so the native C++ classifier can still emit 2-bit frames).
+> **Firmware compatibility note:** Use the supplied **1.1.1** firmware. Legacy `1.0.0` firmware clients are capped at 1-day sleep and hit an older compatibility branch where `mode` is set without `forceMode` (so the native C++ classifier can still emit 2-bit frames).
 
 ---
 
@@ -328,7 +328,7 @@ pio run -d firmware -e trmnl_og
 .\scripts\flash.ps1 -Port COM5 -Monitor
 ```
 
-Wait for the `InkDeck OS v1.1.0` banner in the serial monitor (`115200` baud). If the device doesn't enumerate, follow [TRMNL's flashing-mode guide](https://help.trmnl.com/en/articles/11936721-put-your-trmnl-in-flashing-mode). Close the serial monitor before sending USB commands from Studio.
+Wait for the `InkDeck OS v1.1.1` banner in the serial monitor (`115200` baud). If the device doesn't enumerate, follow [TRMNL's flashing-mode guide](https://help.trmnl.com/en/articles/11936721-put-your-trmnl-in-flashing-mode). Close the serial monitor before sending USB commands from Studio.
 
 > **Equivalent PlatformIO commands:**
 > `pio run -d firmware -e trmnl_og -t upload --upload-port COM5`
@@ -472,7 +472,7 @@ Routes marked **[T]** run `checkAuth` when `INKDECK_TOKEN` is set (accepts `Auth
    ```powershell
    pio run -d firmware -e trmnl_og
    Copy-Item firmware/.pio/build/trmnl_og/firmware.bin firmware/ota-release.bin
-   Set-Content firmware/ota-version.txt -Value "1.1.0" -Encoding ascii
+   Set-Content firmware/ota-version.txt -Value "1.1.1" -Encoding ascii
    ```
 3. On normal sync, any device reporting a different non-empty firmware version receives `/api/device/ota`, flashes over HTTP, and reboots. Remove both files to withdraw the release. *(Use only on trusted isolated networks — OTA is plain HTTP without release signing.)*
 
@@ -482,7 +482,7 @@ Routes marked **[T]** run `checkAuth` when `INKDECK_TOKEN` is set (accepts `Auth
 
 ```text
 InkDeck/
-├── firmware/                  # ESP32-C3 PlatformIO firmware (v1.1.0)
+├── firmware/                  # ESP32-C3 PlatformIO firmware (v1.1.1)
 │   ├── include/               # Pinout, .inkd protocol, splash RLEs, config.local.example.h
 │   └── src/                   # main.cpp, display_engine.cpp, captive_portal.cpp, serial_config.cpp, storage.cpp
 ├── server/                    # Node.js 24 PC Sync Server & Web Studio (v2.0.0)
@@ -530,7 +530,7 @@ node scripts/compare-frames.mjs docs/hearth-source.png
 | Empty Voxel Forest preview | Confirm `npm ci --prefix server` ran `scripts/setup-three.mjs` and check `consoleErrors` on render. |
 | Phone/display cannot reach PC | Confirm startup banner prints a **LAN Device** URL (`INKDECK_HOST=0.0.0.0`), check 2.4 GHz Wi-Fi isolation & Windows Firewall. |
 | `wifi_connect_failed` on serial | Recheck 2.4 GHz SSID/password (15 s timeout; offline screen appears after 3 failures). |
-| Preview looks right, physical grays look inverted | Confirm `panelVariant` (`0` for standard OG) and verify the `[0, 2, 1, 3]` wire map in `epaperEncoder.js` matches flashed firmware `v1.1.0`. |
+| Preview looks right, physical grays look inverted | Confirm `panelVariant` (`0` for standard OG) and verify the `[0, 2, 1, 3]` wire map in `epaperEncoder.js` matches flashed firmware `v1.1.1`. |
 | Ghosting or trails on screen | Press **Clean display** in Studio (or hold rear button 2–6 s) and wake the device. |
 
 ---

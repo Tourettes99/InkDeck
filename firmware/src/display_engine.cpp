@@ -288,7 +288,11 @@ void displayShowStatusScreen(const char* title, const char* line1, const char* l
   epd.setCursor(52, 416);
   epd.print(footer ? footer : "Press button briefly to retry | Hold 7s for Wi-Fi setup");
 
-  epd.writePlane(PLANE_BOTH, false, REFRESH_FULL);
+  // writePlane() only fills the panel SRAM (it does not run a waveform), so a
+  // separate refresh() is required. PLANE_DUPLICATE writes the same buffer into
+  // both UC8179 planes; on 1-bit panels PLANE_BOTH leaves the old-image plane
+  // untouched (flags have no BBEP_HAS_SECOND_PLANE), causing stale-pixel ghosting.
+  epd.writePlane(PLANE_DUPLICATE, false, REFRESH_FULL);
   epd.refresh(REFRESH_FULL, true);
   safePanelPowerOff(epd);
   epd.freeBuffer();

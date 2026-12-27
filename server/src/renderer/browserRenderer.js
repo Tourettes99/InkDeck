@@ -297,22 +297,53 @@ export class BrowserRenderer {
       const previewPath = path.join(outDir, 'preview.png');
       const rawPath = path.join(outDir, 'raw.png');
 
-      fs.writeFileSync(framePath, encoded.inkdBuffer);
-      fs.writeFileSync(previewPath, encoded.previewPng);
-      fs.writeFileSync(rawPath, pngBuffer);
+      // Write atomically (tmp + rename) so the device or Web Studio can never read a
+      // half-written frame while a render is in progress.
+      for (const [target, data] of [
+        [framePath, encoded.inkdBuffer],
+        [previewPath, encoded.previewPng],
+        [rawPath, pngBuffer],
+      ]) {
+        const tmp = `${target}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, data);
+        fs.renameSync(tmp, target);
+      }
+
+      // Keep a hash-addressed snapshot of the frame. The device was told this exact hash,
+      // so /api/device/frame/:pluginId/:hash.inkd must keep serving it even if a newer
+      // render replaces latest.inkd before the device downloads it.
+      const hashFramePath = path.join(outDir, `${encoded.hash}.inkd`);
+      const hashTmpPath = `${hashFramePath}.${process.pid}.tmp`;
+      fs.writeFileSync(hashTmpPath, encoded.inkdBuffer);
+      fs.renameSync(hashTmpPath, hashFramePath);
+      try {
+        const snapshots = fs
+          .readdirSync(outDir)
+          .filter((name) => /^[a-f0-9]{64}\.inkd$/.test(name) && name !== `${encoded.hash}.inkd`)
+          .map((name) => ({ name, mtimeMs: fs.statSync(path.join(outDir, name)).mtimeMs }))
+          .sort((a, b) => b.mtimeMs - a.mtimeMs);
+        // Keep only the previous frame snapshot alongside the current one
+        for (const old of snapshots.slice(1)) {
+          fs.unlinkSync(path.join(outDir, old.name));
+        }
+      } catch (err) {
+        console.warn(`[RENDER] Frame snapshot cleanup skipped for "${plugin.id}":`, err.message);
+      }
 
       // Update persistent plugin PNG gallery atomically (skip temporary Quick Preview overlays)
+      const gDir = getActiveGalleryDir();
+      let galleryPath = path.join(gDir, `${plugin.id}.png`);
       if (!(renderOptions && renderOptions.peekOverlay)) {
         try {
-          const gDir = getActiveGalleryDir();
           fs.mkdirSync(gDir, { recursive: true });
-          const gTmp = path.join(gDir, `${plugin.id}.png.tmp`);
-          const gFinal = path.join(gDir, `${plugin.id}.png`);
+          const gTmp = path.join(gDir, `.${plugin.id}.${process.pid}.${Date.now()}.tmp`);
           fs.writeFileSync(gTmp, encoded.previewPng);
-          fs.renameSync(gTmp, gFinal);
+          fs.renameSync(gTmp, galleryPath);
         } catch (gErr) {
           console.error(`[GALLERY] Failed updating gallery PNG for "${plugin.id}":`, gErr.message);
         }
+      } else if (!fs.existsSync(galleryPath)) {
+        galleryPath = null;
       }
 
       return {
@@ -324,6 +355,7 @@ export class BrowserRenderer {
         framePath,
         previewPath,
         rawPath,
+        galleryPath,
         byteLength: encoded.inkdBuffer.length,
         stats: encoded.stats,
         durationMs: Date.now() - t0,

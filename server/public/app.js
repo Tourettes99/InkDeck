@@ -3,6 +3,14 @@ let pluginsList = [];
 let selectedPluginId = null;
 let lastTuningPluginId = null;
 
+function escHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -381,7 +389,7 @@ function renderPluginList() {
     updatePreviewImage();
   } else if (playlist.length === 0) {
     emptyBox.hidden = false;
-    emptyBox.innerHTML = `Playlisten <strong>${activePl.name}</strong> (id: <code class="mono">${activePl.id}</code>) er tom. Sæt kryds ved eksisterende plugins herunder, eller bed mig placere nye plugins i <strong>${activePl.name}</strong>!`;
+    emptyBox.innerHTML = `Playlisten <strong>${escHtml(activePl.name)}</strong> (id: <code class="mono">${escHtml(activePl.id)}</code>) er tom. Sæt kryds ved eksisterende plugins herunder, eller bed mig placere nye plugins i <strong>${escHtml(activePl.name)}</strong>!`;
   } else {
     emptyBox.hidden = true;
   }
@@ -436,18 +444,18 @@ function renderPluginList() {
     div.innerHTML = `
       <div class="plugin-main">
         <div class="plugin-top">
-          <span class="plugin-name">${inPlaylist ? `#${plIndex + 1} ` : ''}${p.manifest.name}</span>
+          <span class="plugin-name">${inPlaylist ? `#${plIndex + 1} ` : ''}${escHtml(p.manifest.name)}</span>
           <div class="plugin-badges">
             ${statusBadge}
             <span class="plugin-pill">${modePillTxt}</span>
           </div>
         </div>
-        <div class="plugin-desc">${p.manifest.description || p.id}</div>
+        <div class="plugin-desc">${escHtml(p.manifest.description || p.id)}</div>
       </div>
       <div class="plugin-controls">
         <label class="pl-check">
           <input type="checkbox" class="chk-pl" ${inPlaylist ? 'checked' : ''} />
-          <span>Med i "${activePl.name}"</span>
+          <span>Med i "${escHtml(activePl.name)}"</span>
         </label>
         <div class="pl-actions">
           ${inPlaylist ? `<button class="icon-btn btn-up" title="Flyt op">&uarr;</button><button class="icon-btn btn-down" title="Flyt ned">&darr;</button>` : ''}
@@ -1186,17 +1194,25 @@ async function scanPorts() {
 }
 
 document.getElementById('btnPrev').addEventListener('click', async () => {
-  toast('Skifter til forrige plugin...');
-  await api('POST', '/api/playlist/step', { direction: -1 });
-  await refreshAll(true);
-  toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
+  try {
+    toast('Skifter til forrige plugin...');
+    await api('POST', '/api/playlist/step', { direction: -1 });
+    await refreshAll(true);
+    toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
 });
 
 document.getElementById('btnNext').addEventListener('click', async () => {
-  toast('Skifter til næste plugin...');
-  await api('POST', '/api/playlist/step', { direction: 1 });
-  await refreshAll(true);
-  toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
+  try {
+    toast('Skifter til næste plugin...');
+    await api('POST', '/api/playlist/step', { direction: 1 });
+    await refreshAll(true);
+    toast('Klar! Tryk på TRMNL-knappen eller vent på sync.');
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
 });
 
 document.getElementById('btnRender').addEventListener('click', async () => {
@@ -1284,6 +1300,18 @@ document.getElementById('btnDeletePl').addEventListener('click', async () => {
     await api('DELETE', `/api/playlists/${encodeURIComponent(activePl.id)}`);
     await refreshAll(true);
     toast(`Slettede playlisten "${activePl.name}"`);
+  } catch (err) {
+    toast(`Fejl: ${err.message}`);
+  }
+});
+
+document.getElementById('btnDuplicatePl').addEventListener('click', async () => {
+  const activePl = getActivePlaylistObj();
+  try {
+    toast(`Kopierer playlisten "${activePl.name}"...`);
+    const res = await api('POST', `/api/playlists/${encodeURIComponent(activePl.id)}/duplicate`, {});
+    await refreshAll(false);
+    toast(`Kopierede "${activePl.name}" til "${res.playlist.name}"`);
   } catch (err) {
     toast(`Fejl: ${err.message}`);
   }
@@ -1466,9 +1494,7 @@ function setEditingBooking(booking = null) {
   if (booking.startTime) document.getElementById('inpSchedStartTime').value = booking.startTime;
   if (booking.endTime) document.getElementById('inpSchedEndTime').value = booking.endTime;
 
-  if (Array.isArray(booking.daysOfWeek) && booking.daysOfWeek.length > 0) {
-    selectedDows = new Set(booking.daysOfWeek.map(Number));
-  }
+  selectedDows = new Set(Array.isArray(booking.daysOfWeek) ? booking.daysOfWeek.map(Number) : []);
   for (const btn of document.querySelectorAll('#dowPicker .dow-btn')) {
     btn.classList.toggle('active', selectedDows.has(Number(btn.dataset.dow)));
   }
@@ -1604,12 +1630,12 @@ function renderSchedulesList(schedules) {
       <div class="sched-item ${s.isActiveNow ? 'active-now' : ''} ${editingBookingId === s.id ? 'editing' : ''}">
         <div>
           <div class="sched-item-title">
-            <span>${s.playlistName}</span>
+            <span>${escHtml(s.playlistName)}</span>
             ${s.isActiveNow ? '<span class="plugin-pill onscreen">AKTIV NU</span>' : ''}
             ${editingBookingId === s.id ? '<span class="plugin-pill queued">REDIGERER</span>' : ''}
           </div>
-          <div class="sched-item-sub">${s.summary}</div>
-          <div class="sched-item-power">Strøm: <strong>${pInfo.text}</strong></div>
+          <div class="sched-item-sub">${escHtml(s.summary)}</div>
+          <div class="sched-item-power">Strøm: <strong>${escHtml(pInfo.text)}</strong></div>
         </div>
         <div class="sched-item-actions">
           <button type="button" class="btn small btn-power-sched" data-pl-id="${s.playlistId}" title="Justér strømprofil for denne playliste">Strøm</button>

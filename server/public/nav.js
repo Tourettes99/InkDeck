@@ -9,6 +9,14 @@
 
   let activeProfileCache = null;
 
+  function escHtml(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function renderProfileChip() {
     const p = activeProfileCache;
     if (!p) return;
@@ -37,7 +45,7 @@
         }
       }
       pill.title = label(`Aktiv profil: ${p.name} — klik for at skifte`, `Active profile: ${p.name} — click to switch`);
-      pill.innerHTML = `<span class="tpp-avatar" style="background:${p.color || '#2563eb'}">${p.avatar || '🏠'}</span><span class="tpp-name">${p.name || 'Main'}</span>`;
+      pill.innerHTML = `<span class="tpp-avatar" style="background:${escHtml(p.color || '#2563eb')}">${escHtml(p.avatar || '🏠')}</span><span class="tpp-name">${escHtml(p.name || 'Main')}</span>`;
     }
 
     // Drawer profile banner
@@ -45,9 +53,9 @@
     if (slot) {
       slot.innerHTML = `
         <a href="/profiles" class="drawer-profile-card">
-          <span class="dpc-avatar" style="background:${p.color || '#2563eb'}">${p.avatar || '🏠'}</span>
+          <span class="dpc-avatar" style="background:${escHtml(p.color || '#2563eb')}">${escHtml(p.avatar || '🏠')}</span>
           <span class="dpc-info">
-            <strong>${p.name || 'Main'}</strong>
+            <strong>${escHtml(p.name || 'Main')}</strong>
             <small>${label('Skift bruger / profil', 'Switch user / profile')}</small>
           </span>
           <span class="dpc-arrow" aria-hidden="true">&#8644;</span>

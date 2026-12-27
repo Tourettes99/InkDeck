@@ -443,6 +443,9 @@ void setup() {
       snprintf(l1, sizeof(l1), "Could not join Wi-Fi: %s", cfg.wifiSsid.c_str());
       snprintf(l2, sizeof(l2), "Server: %s", cfg.serverUrl.c_str());
       snprintf(ft, sizeof(ft), "Battery: %d%% (%dmV) | Hold button 7s to change Wi-Fi", battPct, battMv);
+      // Radio must be off before the HV refresh (brownout protection)
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
       displayShowStatusScreen("Wi-Fi Offline", l1, l2, "Retrying automatically...", ft,
                               cfg.panelVariant, cfg.flip180);
     }

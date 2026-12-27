@@ -129,6 +129,7 @@ export function deleteDoneItem(id) {
   const store = readStore();
   let removed = false;
   for (const key of Object.keys(store.days)) {
+    if (!Array.isArray(store.days[key])) continue;
     const before = store.days[key].length;
     store.days[key] = store.days[key].filter((x) => x.id !== id);
     if (store.days[key].length !== before) removed = true;

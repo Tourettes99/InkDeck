@@ -1,5 +1,6 @@
 #include "storage.h"
 #include "inkdeck_config.h"
+#include "display_engine.h"
 #include <Preferences.h>
 #include <string.h>
 
@@ -57,11 +58,20 @@ DeviceConfig storageLoadConfig() {
     cfg.deviceName = DEFAULT_DEVICE_NAME;
   }
 
-  // Trim trailing slash on serverUrl for consistent endpoint building
-  while (cfg.serverUrl.endsWith("/")) {
-    cfg.serverUrl.remove(cfg.serverUrl.length() - 1);
-  }
+  // Normalize serverUrl (scheme + trailing slash) for consistent endpoint building
+  cfg.serverUrl = storageNormalizeServerUrl(cfg.serverUrl);
   return cfg;
+}
+
+String storageNormalizeServerUrl(const String& rawUrl) {
+  String url = rawUrl;
+  url.trim();
+  if (url.isEmpty()) return url;
+  if (!url.startsWith("http://") && !url.startsWith("https://")) {
+    url = "http://" + url;
+  }
+  while (url.endsWith("/")) url.remove(url.length() - 1);
+  return url;
 }
 
 void storageSaveConfig(const DeviceConfig& cfg) {
@@ -69,9 +79,7 @@ void storageSaveConfig(const DeviceConfig& cfg) {
   if (prefs.begin(NVS_NAMESPACE, false)) {
     prefs.putString("ssid", cfg.wifiSsid);
     prefs.putString("pass", cfg.wifiPass);
-    String url = cfg.serverUrl;
-    while (url.endsWith("/")) url.remove(url.length() - 1);
-    prefs.putString("server", url);
+    prefs.putString("server", storageNormalizeServerUrl(cfg.serverUrl));
     prefs.putString("token", cfg.deviceToken);
     prefs.putString("name", cfg.deviceName.isEmpty() ? String(DEFAULT_DEVICE_NAME) : cfg.deviceName);
     prefs.putBool("flip180", cfg.flip180);
@@ -105,12 +113,12 @@ void storageRecordRefresh(uint8_t bpp, uint8_t refreshType, const char* frameHas
     g_rtc.lastFrameHash[sizeof(g_rtc.lastFrameHash) - 1] = '\0';
   }
 
-  if (refreshType == 1) {
+  if (refreshType == EFF_REFRESH_FAST) {
     g_rtc.fastRefreshStreak++;
-  } else if (refreshType == 2) {
+  } else if (refreshType == EFF_REFRESH_FULL) {
     g_rtc.fastRefreshStreak = 0;
     g_rtc.secondsSinceFull = 0;
-  } else if (refreshType == 3) {
+  } else if (refreshType == EFF_REFRESH_CLEAN) {
     g_rtc.fastRefreshStreak = 0;
     g_rtc.secondsSinceFull = 0;
     g_rtc.secondsSinceClean = 0;

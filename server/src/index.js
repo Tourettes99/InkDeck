@@ -883,8 +883,24 @@ app.get('/api/device/next', checkAuth, async (req, res) => {
 });
 
 app.get('/api/device/frame/:pluginId/:hash.inkd', checkAuth, (req, res) => {
-  const { pluginId } = req.params;
-  const framePath = path.join(getActiveFramesDir(), pluginId, 'latest.inkd');
+  const pluginId = String(req.params.pluginId || '');
+  const hash = String(req.params.hash || '');
+  if (!/^[a-z0-9][a-z0-9-_]{1,63}$/.test(pluginId) || !/^[a-f0-9]{12,64}$/.test(hash)) {
+    return res.status(400).json({ ok: false, error: 'invalid_frame_request' });
+  }
+  const framesDir = path.join(getActiveFramesDir(), pluginId);
+
+  // Prefer the exact hash-addressed snapshot so a newer render landing between
+  // /api/device/next and this download can never change the frame under the device.
+  let framePath = path.join(framesDir, `${hash}.inkd`);
+  if (!fs.existsSync(framePath)) {
+    // Legacy fallback: frames rendered before hash snapshots existed only have latest.inkd
+    const latestPath = path.join(framesDir, 'latest.inkd');
+    const cachedHash = String(store.state.renderCache[pluginId]?.hash || '');
+    if (fs.existsSync(latestPath) && (!cachedHash || cachedHash === hash)) {
+      framePath = latestPath;
+    }
+  }
   if (!fs.existsSync(framePath)) {
     return res.status(404).json({ ok: false, error: 'frame_not_found' });
   }
@@ -2074,6 +2090,26 @@ app.put('/api/playlists/:id', checkAuth, (req, res) => {
   res.json({ ok: true, playlist: pl, playlists: store.listPlaylists() });
 });
 
+app.post('/api/playlists/:id/duplicate', checkAuth, (req, res) => {
+  try {
+    const created = store.duplicatePlaylist(req.params.id, req.body?.name);
+    store.addEvent('playlist_duplicated', {
+      sourcePlaylistId: req.params.id,
+      playlistId: created.id,
+      name: created.name,
+    });
+    res.status(201).json({
+      ok: true,
+      playlist: created,
+      activePlaylistId: store.state.activePlaylistId,
+      playlists: store.listPlaylists(),
+    });
+  } catch (err) {
+    const status = err.message.includes('ikke fundet') ? 404 : 400;
+    res.status(status).json({ ok: false, error: err.message });
+  }
+});
+
 app.delete('/api/playlists/:id', checkAuth, (req, res) => {
   try {
     store.deletePlaylist(req.params.id);
@@ -2583,17 +2619,24 @@ app.post('/api/usb/provision', checkAuth, async (req, res) => {
 // ============================================================================
 
 let schedulerTimer = null;
+let preRenderInFlight = false;
 
 async function preRenderActiveIfNeeded() {
-  await applyScheduledPlaylistIfNeeded(true);
-  const active = getActivePlugin();
-  if (!active) return;
+  // The interval fires every 10s, but a slow render (cold Chromium, slow data.js) can take longer.
+  // Skipping while a previous pass is still running avoids stacking duplicate renders in the queue.
+  if (preRenderInFlight) return;
+  preRenderInFlight = true;
   try {
+    await applyScheduledPlaylistIfNeeded(true);
+    const active = getActivePlugin();
+    if (!active) return;
     const effProf = getEffectivePowerProfile(store.getActivePlaylist());
     const targetSec = Math.max(15, Number(effProf.sleepSeconds || active.effective.refreshSeconds || 300));
     await ensureFreshRender(active, Math.max(15, Math.floor(targetSec * 0.8)));
   } catch (err) {
-    console.error(`[SCHEDULER] Pre-render failed for "${active.id}":`, err.message);
+    console.error('[SCHEDULER] Pre-render failed:', err.message);
+  } finally {
+    preRenderInFlight = false;
   }
 }
 
@@ -2638,7 +2681,11 @@ const server = app.listen(PORT, HOST, async () => {
   await handleServerStartupRefresh();
 
   // Keep active plugin fresh in background so device wakes get instant 0-wait delivery
-  schedulerTimer = setInterval(preRenderActiveIfNeeded, 10000);
+  schedulerTimer = setInterval(() => {
+    preRenderActiveIfNeeded().catch((err) => {
+      console.error('[SCHEDULER] Pre-render pass failed:', err.message);
+    });
+  }, 10000);
 });
 
 async function shutdown() {

@@ -68,6 +68,42 @@ static const char* PORTAL_HTML = R"rawliteral(
 </html>
 )rawliteral";
 
+struct TemplateToken {
+  const char* key;
+  String      value;
+};
+
+// Single-pass placeholder substitution: user-supplied values are never re-scanned,
+// so an SSID/password containing "%PASS%" or "%P0%" cannot be re-substituted.
+static String renderTemplate(const char* tmpl, const TemplateToken* tokens, size_t count) {
+  String out;
+  out.reserve(strlen(tmpl) + 512);
+  size_t i = 0;
+  while (tmpl[i] != '\0') {
+    if (tmpl[i] == '%') {
+      size_t j = i + 1;
+      while (tmpl[j] != '\0' && tmpl[j] != '%' && (j - i) <= 10) ++j;
+      if (tmpl[j] == '%') {
+        String key(tmpl + i, j - i + 1);
+        bool hit = false;
+        for (size_t k = 0; k < count; ++k) {
+          if (key == tokens[k].key) {
+            out += tokens[k].value;
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+    out += tmpl[i++];
+  }
+  return out;
+}
+
 static String escapeHtml(const String& s) {
   String out;
   out.reserve(s.length() + 16);
@@ -104,30 +140,48 @@ void runCaptiveSetupPortal(DeviceConfig& cfg, const String& deviceId, int batter
   bool saved = false;
 
   auto renderPage = [&]() {
-    String html(PORTAL_HTML);
-    html.replace("%SSID%",   escapeHtml(cfg.wifiSsid));
-    html.replace("%PASS%",   escapeHtml(cfg.wifiPass));
-    html.replace("%SERVER%", escapeHtml(cfg.serverUrl.isEmpty() ? String("http://192.168.1.100:8787") : cfg.serverUrl));
-    html.replace("%NAME%",   escapeHtml(cfg.deviceName));
-    html.replace("%TOKEN%",  escapeHtml(cfg.deviceToken));
-    html.replace("%VER%",    INKDECK_VERSION);
-    html.replace("%ID%",     escapeHtml(deviceId));
-    html.replace("%BATT%",   String(batteryPct));
-    html.replace("%P0%",     cfg.panelVariant == 0 ? "selected" : "");
-    html.replace("%P1%",     cfg.panelVariant == 1 ? "selected" : "");
-    html.replace("%P2%",     cfg.panelVariant == 2 ? "selected" : "");
-    html.replace("%FLIP%",   cfg.flip180 ? "checked" : "");
+    const TemplateToken tokens[] = {
+      {"%SSID%",   escapeHtml(cfg.wifiSsid)},
+      {"%PASS%",   escapeHtml(cfg.wifiPass)},
+      {"%SERVER%", escapeHtml(cfg.serverUrl.isEmpty() ? String("http://192.168.1.100:8787") : cfg.serverUrl)},
+      {"%NAME%",   escapeHtml(cfg.deviceName)},
+      {"%TOKEN%",  escapeHtml(cfg.deviceToken)},
+      {"%VER%",    INKDECK_VERSION},
+      {"%ID%",     escapeHtml(deviceId)},
+      {"%BATT%",   String(batteryPct)},
+      {"%P0%",     cfg.panelVariant == 0 ? "selected" : ""},
+      {"%P1%",     cfg.panelVariant == 1 ? "selected" : ""},
+      {"%P2%",     cfg.panelVariant == 2 ? "selected" : ""},
+      {"%FLIP%",   cfg.flip180 ? "checked" : ""},
+    };
+    String html = renderTemplate(PORTAL_HTML, tokens, sizeof(tokens) / sizeof(tokens[0]));
     server.send(200, "text/html", html);
   };
 
   server.on("/", HTTP_GET, renderPage);
   server.on("/save", HTTP_POST, [&]() {
-    cfg.wifiSsid     = server.arg("ssid");
+    String ssid = server.arg("ssid");
+    String srv  = server.arg("server");
+    ssid.trim();
+    srv.trim();
+    String normalizedSrv = storageNormalizeServerUrl(srv);
+    if (ssid.isEmpty() || normalizedSrv.length() <= 7) {
+      server.send(400, "text/html",
+                  "<!doctype html><html><body style='font-family:sans-serif;padding:32px;text-align:center;'>"
+                  "<h2>Missing fields</h2><p>Wi-Fi network and a valid server URL are required.</p>"
+                  "<p><a href='/'>Back</a></p></body></html>");
+      return;
+    }
+
+    int pv = server.arg("panel").toInt();
+    if (pv < 0 || pv > 2) pv = 0;
+
+    cfg.wifiSsid     = ssid;
     cfg.wifiPass     = server.arg("pass");
-    cfg.serverUrl    = server.arg("server");
+    cfg.serverUrl    = normalizedSrv;
     cfg.deviceName   = server.arg("name");
     cfg.deviceToken  = server.arg("token");
-    cfg.panelVariant = static_cast<uint8_t>(server.arg("panel").toInt());
+    cfg.panelVariant = static_cast<uint8_t>(pv);
     cfg.flip180      = server.hasArg("flip180");
 
     storageSaveConfig(cfg);

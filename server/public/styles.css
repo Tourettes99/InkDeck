@@ -151,10 +151,11 @@ body {
 
 .playlist-bar {
   display: grid;
-  grid-template-columns: 1fr auto auto auto;
+  grid-template-columns: 1fr auto auto auto auto;
   gap: 6px;
   margin-bottom: 10px;
 }
+.playlist-bar .btn { white-space: nowrap; padding: 5px 8px; }
 .booking-pill-banner {
   margin-bottom: 10px;
   padding: 7px 10px;

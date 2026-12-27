@@ -36,6 +36,8 @@ extern RtcRuntimeState g_rtc;
 void storageInit();
 DeviceConfig storageLoadConfig();
 void storageSaveConfig(const DeviceConfig& cfg);
+// Trim, prepend http:// when no scheme is given, and strip trailing slashes.
+String storageNormalizeServerUrl(const String& rawUrl);
 void storageResetWifiAndServer();
 bool storageIsConfigured(const DeviceConfig& cfg);
 

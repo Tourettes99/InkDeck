@@ -163,6 +163,19 @@ export class StateStore {
     return this.state.playlists[id];
   }
 
+  duplicatePlaylist(id, name = null) {
+    const source = this.state.playlists[id];
+    if (!source) throw new Error(`Playlist ikke fundet: ${id}`);
+    const copyName = String(name || `${source.name} (kopi)`).trim().slice(0, 60);
+    const created = this.createPlaylist(copyName, source.items || [], false);
+    // A duplicated playlist keeps the source's per-playlist power profile (sleep interval / active window)
+    if (source.powerProfile && source.powerProfile.enabled) {
+      created.powerProfile = { ...source.powerProfile };
+      this.save();
+    }
+    return created;
+  }
+
   deletePlaylist(id) {
     const keys = Object.keys(this.state.playlists);
     if (!this.state.playlists[id]) throw new Error(`Playlist ikke fundet: ${id}`);

@@ -100,6 +100,14 @@ let savedThemes = [];
 
 const $ = (id) => document.getElementById(id);
 
+function escHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function showToast(msg, isError = false) {
   const el = $('toast');
   if (!el) return;
@@ -400,7 +408,7 @@ function renderSavedThemes() {
   }
   wrap.innerHTML = savedThemes.map((t, i) => `
     <span class="saved-preset-chip">
-      <button type="button" class="chip-apply" data-apply-saved="${i}">${t.name}</button>
+      <button type="button" class="chip-apply" data-apply-saved="${i}">${escHtml(t.name)}</button>
       <button type="button" class="chip-del" data-del-saved="${i}" aria-label="Delete">&times;</button>
     </span>
   `).join('');

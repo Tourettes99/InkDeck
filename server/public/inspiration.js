@@ -37,7 +37,7 @@ async function copyAiPrompt(item) {
   const prompt = buildAiPrompt(item);
   try {
     await navigator.clipboard.writeText(prompt);
-    showToast(`Kopiérede AI-prompt for "${item.title}"`);
+    showToast(`Kopierede AI-prompt for "${item.title}"`);
   } catch {
     const ta = document.createElement('textarea');
     ta.value = prompt;
@@ -45,7 +45,7 @@ async function copyAiPrompt(item) {
     ta.select();
     document.execCommand('copy');
     ta.remove();
-    showToast(`Kopiérede AI-prompt for "${item.title}"`);
+    showToast(`Kopierede AI-prompt for "${item.title}"`);
   }
 }
 
@@ -263,3 +263,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 loadInspiration();
+

@@ -242,12 +242,18 @@ export class PluginManager {
     const storageDir = getActivePluginStorageDir(plugin.id);
     fs.mkdirSync(storageDir, { recursive: true });
     const timeoutMs = Math.min(plugin.manifest.timeoutMs || 15000, 12000);
-    return await Promise.race([
-      Promise.resolve(fn({ config, device: deviceTelemetry || {}, pluginId: plugin.id, dataDir, storageDir })),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error(`data.js timed out after ${timeoutMs}ms`)), timeoutMs)
-      ),
-    ]);
+    let timer = null;
+    try {
+      return await Promise.race([
+        Promise.resolve(fn({ config, device: deviceTelemetry || {}, pluginId: plugin.id, dataDir, storageDir })),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`data.js timed out after ${timeoutMs}ms`)), timeoutMs);
+        }),
+      ]);
+    } finally {
+      // Clear the timeout so a fast data.js doesn't leave a 12s timer hanging around
+      clearTimeout(timer);
+    }
   }
 
   /**

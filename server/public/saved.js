@@ -62,6 +62,7 @@ function updateSelectionButtons() {
   $('btnCopySelectedPrompt').textContent = `Kopiér samlet AI-prompt (${n})`;
   $('btnToggleCompare').disabled = n < 2;
   $('btnToggleCompare').textContent = `Sammenlign valgte (${n})`;
+  if (n < 2 && !$('compareCard').hidden) $('compareCard').hidden = true;
 }
 
 function renderCompare() {
@@ -193,7 +194,7 @@ document.addEventListener('click', async (e) => {
   const promptOneBtn = e.target.closest('[data-prompt-one]');
   if (promptOneBtn) {
     const it = allPins.find((p) => p.id === promptOneBtn.dataset.promptOne);
-    if (it) copyText(buildPromptForItems([it]), `Kopiérede AI-prompt for "${it.title}"`);
+    if (it) copyText(buildPromptForItems([it]), `Kopierede AI-prompt for "${it.title}"`);
     return;
   }
   const unpinBtn = e.target.closest('[data-unpin]');
@@ -230,9 +231,10 @@ $('inpSavedSearch').addEventListener('input', (e) => {
 });
 $('btnCopySelectedPrompt').addEventListener('click', () => {
   const items = allPins.filter((i) => selectedIds.has(i.id));
-  if (items.length) copyText(buildPromptForItems(items), `Kopiérede samlet AI-prompt (${items.length} pins)`);
+  if (items.length) copyText(buildPromptForItems(items), `Kopierede samlet AI-prompt (${items.length} pins)`);
 });
 $('btnToggleCompare').addEventListener('click', renderCompare);
 $('btnCloseCompare').addEventListener('click', () => { $('compareCard').hidden = true; });
 
 loadSaved();
+

@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { DATA_DIR, DISPLAY_HEIGHT, DISPLAY_WIDTH } from '../config.js';
+import { DISPLAY_HEIGHT, DISPLAY_WIDTH, getActiveDataDir } from '../config.js';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -308,10 +308,12 @@ export async function encodeScreenshotToEpaper(pngBuffer, options = {}) {
 
   // ---- AUTOMATIC C++17 CONTENT-ADAPTIVE PERCEPTUAL ENGINE ----
   if (useAdaptive) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+    // Scratch files belong to the ACTIVE profile's data dir, not always the primary profile
+    const activeDataDir = getActiveDataDir();
+    fs.mkdirSync(activeDataDir, { recursive: true });
     const tmpId = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    const inGrayPath = path.join(DATA_DIR, `_adapt_in_${tmpId}.raw`);
-    const outLvlPath = path.join(DATA_DIR, `_adapt_out_${tmpId}.raw`);
+    const inGrayPath = path.join(activeDataDir, `_adapt_in_${tmpId}.raw`);
+    const outLvlPath = path.join(activeDataDir, `_adapt_out_${tmpId}.raw`);
 
     try {
       fs.writeFileSync(inGrayPath, rawGray);
